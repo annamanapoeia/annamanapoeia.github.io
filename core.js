@@ -266,6 +266,24 @@
     }).sort(function (x, y) { return y.score - x.score; }).slice(0, 12).map(function (g) { return g.song; });
   }
 
-  var api = { uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, deploy: deploy, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, deployTo: deployTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  // Separate names in an artist credit: "REZZ × Subtronics", "REZZ, Subtronics".
+  function artists(a) { return cleanArtist(a).split(/\s*[,;&×\/\0]\s*|\s+(?:and|x|with|vs\.?)\s+/i).filter(function (x) { return x.trim(); }).map(function (x) { return norm(x).replace(/^the /, ''); }); }
+  // Best LRCLIB record for a song: same title, and the same artist or the same lead artist.
+  // Returns null for no match, { instrumental: true }, or { lines, more }.
+  function pickLyrics(records, song, max) {
+    var key = songKey(song), title = key.split('|')[0], lead = artists(song.artist)[0];
+    var same = (Array.isArray(records) ? records : []).map(function (r) {
+      var k = songKey({ title: r.trackName, artist: r.artistName });
+      return { r: r, rank: k === key ? 0 : k.split('|')[0] === title && artists(r.artistName).indexOf(lead) >= 0 ? 1 : 2 };
+    }).filter(function (x) { return x.rank < 2; }).sort(function (a, b) { return a.rank - b.rank; });
+    for (var i = 0; i < same.length; i++) {
+      var text = same[i].r.plainLyrics || String(same[i].r.syncedLyrics || '').replace(/^\s*(\[[\d:.]+\]\s*)+/gm, '');
+      var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^\[.*\]$/.test(l); });
+      if (lines.length) return { lines: lines.slice(0, max), more: lines.length > max };
+    }
+    return same.some(function (x) { return x.r.instrumental; }) ? { instrumental: true } : null;
+  }
+
+  var api = { artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, deploy: deploy, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, deployTo: deployTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

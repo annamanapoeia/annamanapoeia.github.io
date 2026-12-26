@@ -79,7 +79,7 @@
     $('deployHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to deploy.' : '') : !to ? 'Check a web in Webs to save this path.' : n ? plural(n, 'new step') + (on.length > 1 ? ', saves to ' + to.name : '') : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
 
     $('pinned').hidden = !pin;
-    if (pin) $('pinned').replaceChildren(songEl(pin));
+    if (pin) $('pinned').replaceChildren(...[songEl(pin), lyricsBtn(pin)].filter(Boolean));
     var rows, list = $('branchList'), empty = $('branchEmpty'), label = $('branchLabel');
     empty.replaceChildren(); label.textContent = '';
     if (pin) {
@@ -93,7 +93,7 @@
       else empty.append(el('p', { textContent: (on.length > 1 ? 'These webs are empty.' : 'This web is empty.') + ' Search for a song, add the next one, then deploy the path.' }), hasStarter() ? el('button', { className: 'text', textContent: 'Open the starter web', on: starter }) : '');
     }
     list.replaceChildren.apply(list, rows.map(function (r) {
-      return el('li', {}, el('button', { className: 'row', on: function () { choose(r.song); } }, songEl(r.song), r.paths.length ? el('span', { className: 'via', textContent: r.paths.length > 2 ? r.paths.length + ' paths' : r.paths.join(', '), title: r.paths.join(', ') }) : null));
+      return el('li', {}, el('button', { className: 'row', on: function () { choose(r.song); } }, songEl(r.song), r.paths.length ? el('span', { className: 'via', textContent: r.paths.length > 2 ? r.paths.length + ' paths' : r.paths.join(', '), title: r.paths.join(', ') }) : null), lyricsBtn(r.song));
     }));
     $('branchScroll').scrollTop = 0;
   }
@@ -135,6 +135,44 @@
     cache.set(k, out); if (cache.size > 60) cache.delete(cache.keys().next().value);
     return out;
   }
+
+  /* ---------- LRCLIB: a short lyric preview, requested only when someone asks for it ---------- */
+  var LINES = SITE.lyricLines === undefined ? 4 : SITE.lyricLines, lyricCache = new Map(), lyricWait = 0;
+  async function lrclib(title, artist) {
+    if (Date.now() < lyricWait) throw new Error('busy');
+    var id = (document.title + ' (' + location.origin + location.pathname + ')').replace(/[^\x20-\x7e]/g, '');
+    var r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams({ track_name: title, artist_name: artist }), { headers: { 'Lrclib-Client': id }, signal: AbortSignal.timeout(15000) });
+    // LRCLIB says how long to wait when it's busy. The extra time spreads out retries.
+    if (r.status === 429 || r.status === 503) lyricWait = Date.now() + (Number(r.headers.get('Retry-After')) || 5) * 1000 * (1 + Math.random() * 0.3);
+    if (!r.ok) throw new Error('busy');
+    return r.json();
+  }
+  async function findLyrics(s) {
+    var k = C.songKey(s);
+    if (lyricCache.has(k)) return lyricCache.get(k);
+    var title = C.cleanTitle(s.title), names = C.artists(s.artist), hit = C.pickLyrics(await lrclib(title, s.artist), s, LINES);
+    if (!hit && names.length > 1) hit = C.pickLyrics(await lrclib(title, names[0]), s, LINES);
+    lyricCache.set(k, hit);
+    return hit;
+  }
+  function lyrics(s) {
+    var out = el('div', { className: 'lyric', 'aria-live': 'polite' });
+    var say = function (t) { out.replaceChildren(el('p', { textContent: t })); };
+    var go = function () {
+      say('Looking for lyrics…');
+      findLyrics(s).then(function (r) {
+        if (!r) return say('LRCLIB has no lyrics for this song.');
+        if (r.instrumental) return say('LRCLIB lists this song as instrumental.');
+        out.replaceChildren(el('blockquote', {}, ...r.lines.map(function (l) { return el('p', { textContent: l, dir: 'auto' }); })),
+          el('p', {}, r.more ? 'Preview from LRCLIB. ' : 'From LRCLIB. ', el('a', { href: 'https://lrclib.net/search/' + encodeURIComponent(C.cleanTitle(s.title) + ' ' + s.artist), target: '_blank', rel: 'noopener', textContent: r.more ? 'See the full lyrics' : 'View on LRCLIB' })));
+      }).catch(function () {
+        say(navigator.onLine === false ? 'You’re offline. Lyrics need a connection.' : 'LRCLIB isn’t responding right now.');
+        out.append(el('button', { className: 'sec', textContent: 'Try again', on: go }));
+      });
+    };
+    open(s.title, [el('p', { textContent: s.artist }), out]); go();
+  }
+  function lyricsBtn(s, cls) { return LINES ? el('button', { className: cls || 'text', textContent: 'Lyrics', 'aria-label': 'Lyrics for ' + s.title, on: function () { lyrics(s); } }) : null; }
 
   /* ---------- search ---------- */
   var q = $('q'), box = $('results'), ctl = null, timer, active = -1;
@@ -381,7 +419,7 @@
     }
     if (!s) return p.replaceChildren(el('p', { className: 'muted', textContent: 'Drag to spin, pinch or scroll to zoom, and tap a song to travel to it.' }));
     var next = C.branches(w, s.id);
-    p.replaceChildren(el('div', { className: 'viz-song' }, songEl(s), el('button', { className: 'primary', textContent: 'Add to path', on: function () {
+    p.replaceChildren(el('div', { className: 'viz-song' }, songEl(s), lyricsBtn(s, 'sec'), el('button', { className: 'primary', textContent: 'Add to path', on: function () {
       var undo = snapshot(); if (!C.append(web(), s)) return notice('That song is already the last step.');
       commit(); notice(s.title + ' added to your path.', 'Undo', undo);
     } })), el('p', { className: 'muted', textContent: next.length ? 'Leads to' : 'Nothing follows this song yet.' }),
@@ -404,6 +442,7 @@
   function link(id, x) { $(id).hidden = !x; if (x) { $(id).href = x.url; $(id).textContent = x.label; } }
   document.querySelectorAll('[data-name]').forEach(function (n) { n.textContent = document.title.replace(/'/g, '’'); });
   $('tagline').textContent = SITE.tagline; $('art').alt = SITE.iconText;
+  document.querySelectorAll('[data-lyrics]').forEach(function (n) { n.hidden = !LINES; });
   link('source', SITE.source);
   link('profile', SITE.profile);
   if (SITE.profile) $('profile').setAttribute('aria-label', SITE.profile.label + ' on ' + SITE.profile.on + ', opens in a new tab');

@@ -41,7 +41,9 @@ New visitors begin with "Starter web", one path of the songs in the settings at 
 
 ## Search
 
-The checked webs are searched first, then [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) for title, artist, and album. No API key is needed. Songs can also be entered by hand. Lyric search is left out because no suitable open API was identified.
+The checked webs are searched first, then [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) for title, artist, and album. No API key is needed. Songs can also be entered by hand. Searching by lyrics is left out.
+
+The Lyrics button in Explore and Visualization shows a song's first few lines from [LRCLIB](https://lrclib.net/docs), an open lyrics database that needs no API key. Lyrics are requested only when someone asks for them, and are never saved in a web or an export.
 
 ## Stages
 

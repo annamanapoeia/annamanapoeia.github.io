@@ -50,5 +50,12 @@ A.equal(C.exportWeb(a).format,'orions-belt-web');for(const n of ['orions-belt','
 new Function('window','document',html.split('<script>')[1].split('</script>')[0])(win,{title});const s=win.SITE,m=JSON.parse(read('manifest.webmanifest'));
 A.equal(m.name,title,'manifest.webmanifest: name should match <title>');A.equal(m.background_color,s.colors.background,'manifest.webmanifest: background_color should match the settings');
 Object.entries(s.colors).forEach(([k,v])=>A.match(v,/^#[0-9a-f]{6}$/i,k+' should be a six-digit hex color'));
+A.ok(s.lyricLines===undefined||Number.isInteger(s.lyricLines)&&s.lyricLines>=0,'lyricLines should be a whole number, 0 or more');
 s.songs.forEach(x=>A.ok(x[0]&&x[1],'Every starter song needs a title and an artist'));
 if(s.songs.length){const w=C.starterWeb(s.songs);A.equal(w.paths.length,1);A.equal(w.paths[0].songs.length,s.songs.length,'The same song is listed twice in a row');}console.log('settings ok');}
+{const R=(trackName,artistName,plainLyrics,x)=>({trackName,artistName,plainLyrics,...x}),s=(title,artist)=>({title,artist}),p=(r,a,b)=>C.pickLyrics(r,s(a,b),2);
+A.deepEqual(p([R('Song (Live)','The Band','[Verse]\na\n\nb\nc')],'Song','Band'),{lines:['a','b'],more:true});
+A.equal(p([R('Song','Queen Latifah','a')],'Song','Queen'),null);A.equal(p([R('Other','Queen','a')],'Song','Queen'),null);A.equal(p(null,'Song','Queen'),null);
+A.deepEqual(p([R('Box','REZZ, Someone','wrong'),R('Box','REZZ × Subtronics','right')],'Box','REZZ × Subtronics'),{lines:['right'],more:false});
+A.deepEqual(p([R('Box','REZZ, Subtronics',null,{syncedLyrics:'[00:01.20] a\n[00:02.00] '})],'Box','REZZ × Subtronics'),{lines:['a'],more:false});
+A.deepEqual(p([R('Song','A',null,{instrumental:true})],'Song','A'),{instrumental:true});console.log('lyrics ok');}

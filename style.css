@@ -65,10 +65,19 @@ textarea{height:11rem;padding:var(--s3);resize:vertical;line-height:1.5}
 .opt.manual{color:var(--accent);font-size:var(--sm);border-top:1px solid var(--line);min-height:46px}
 .state{padding:var(--s2) var(--s4) var(--s3);font-size:var(--sm);color:var(--muted)}
 .label{font-size:var(--xs);color:var(--muted);padding:var(--s2) var(--s4) var(--s1)}
-.pinned{padding:var(--s2) var(--s4) var(--s4);border-bottom:1px solid var(--line);flex:none}
+.pinned{display:flex;align-items:center;gap:var(--s4);padding:var(--s2) var(--s4) var(--s4);border-bottom:1px solid var(--line);flex:none}
 .pinned b{font-size:var(--lg);font-weight:600;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .pinned span{font-size:var(--sm)}
-#branchList li+li .row{border-top:1px solid var(--line)}
+#branchList li{display:flex;background:var(--background)}
+#branchList li+li{border-top:1px solid var(--line)}
+#branchList .row{flex:1;min-width:0}
+#branchList li>.text,.pinned .text{flex:none;color:var(--accent)}
+#branchList li>.text{padding:0 var(--s4)}
+.lyric{display:grid;gap:var(--s4);justify-items:start}
+.lyric blockquote{border-left:1.5px solid var(--accent);padding-left:var(--s4)}
+.lyric blockquote p{color:var(--text);font-size:var(--base);line-height:1.6;overflow-wrap:anywhere}
+.lyric a{color:var(--accent)}
+div[data-lyrics]{display:grid;gap:var(--s4)}
 .via{font-size:var(--xs);color:var(--muted);max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 .notice{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--s4) + env(safe-area-inset-bottom));width:max-content;max-width:min(calc(100vw - 2rem),32rem);background:var(--raise2);border:1.5px solid var(--accent);box-shadow:var(--neon);border-radius:12px;padding:var(--s1) var(--s4);display:flex;align-items:center;gap:var(--s4);font-size:var(--sm);z-index:20;min-height:46px}
 .notice button{font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:0 var(--s1)}
@@ -154,6 +163,7 @@ dialog{border-radius:16px}
   .results .label{padding-inline:var(--s4)}
   #pathList li{padding-inline:var(--s6)}
   #pathList li:not(:last-child)::after{left:calc(var(--s6) + 3.75px)}
+  #branchList li>.text{padding-inline:var(--s6)}
   .pane-head{padding-block:var(--s2)}
 }
 @media(prefers-reduced-motion:no-preference){button{transition:background-color .15s,color .15s}}
@@ -170,10 +180,10 @@ dialog{border-radius:16px}
 .stage canvas:active{cursor:grabbing}
 .viz-ctl{position:absolute;right:var(--s3);top:var(--s3);display:flex;gap:var(--s2)}
 .viz-ctl .sec{background:var(--panel);min-width:44px;padding:0 var(--s3)}
-.viz-panel{flex:none;max-height:45%;overflow-y:auto;border-top:1px solid var(--accent);background:var(--background);padding:var(--s3) var(--s4) var(--s4);display:grid;gap:var(--s2);justify-items:start;font-size:var(--sm)}
+.viz-panel{flex:none;max-height:45%;overflow-y:auto;border-top:1px solid var(--accent);background:var(--background);padding:var(--s3) var(--s4) var(--s4);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);justify-items:start;font-size:var(--sm)}
 .viz-song{display:flex;align-items:center;gap:var(--s4);width:100%}
 .viz-song b{font-size:var(--lg);font-weight:600;color:var(--highlight);text-shadow:var(--ntext)}
-.viz-song .primary{flex:none}
+.viz-song .primary,.viz-song .sec{flex:none}
 .viz-next{display:flex;flex-wrap:wrap;gap:var(--s2);max-width:100%}
 .viz-next .sec{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prose .trail{list-style:none;padding:0;gap:0}
@@ -201,3 +211,4 @@ dialog{border-radius:16px}
 .site-url{flex:none;padding:2px var(--s2) 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;line-height:1.25;color:#c8c8cc;opacity:.8;pointer-events:none}
 .notice{bottom:calc(var(--s4) + 20px + env(safe-area-inset-bottom))}
 @media(max-width:389px){.tabs{gap:.3125rem}.tabs button{padding-inline:2px}}
+@media(max-width:479px){.viz-song{flex-wrap:wrap;gap:var(--s2)}.viz-song .song{flex-basis:100%}}

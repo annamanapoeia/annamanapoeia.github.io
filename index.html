@@ -28,6 +28,9 @@ window.SITE = {
   // Description of icon-512.png for people using screen readers.
   iconText: 'Neon line drawing of a seated woman filled with stars',
 
+  // How many lines a lyric preview shows. Use 0 to turn lyrics off.
+  lyricLines: 4,
+
   // Six-digit hex colors, used by the pages and the 3D view.
   colors: {
     background: '#050209',
@@ -133,6 +136,11 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   </ol>
   <p>You can also use Paste playlist to add a whole list at once. Nothing is saved to the web until you deploy.</p>
 
+  <div data-lyrics>
+  <h3>Preview lyrics</h3>
+  <p>Select Lyrics beside a song in Explore, or after choosing a song in Visualization, to see its first few lines. This doesn’t add the song to your path. Lyrics come from <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, an open database that anyone can add to, so some songs are missing and some lyrics may have mistakes.</p>
+  </div>
+
   <h3>What Deploy saves</h3>
   <p>Steps that aren’t in your checked webs yet are marked “New step.” If a path has at least one, the whole path is saved. If every step already exists, you were only exploring, so nothing is saved.</p>
 
@@ -162,8 +170,9 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <div class="btns"><button class="sec" id="infoWebs">Open Webs</button></div>
 
   <h3>Where your data lives</h3>
-  <p>Your webs are saved only in this browser, on this device. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs. Song searches are sent to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>, but your webs aren’t.</p>
-  <p>After your first visit, the site also works offline, except for searching MusicBrainz.</p>
+  <p>Your webs are saved only in this browser, on this device. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs. The site never uploads your webs.</p>
+  <p>The site uses outside services only when you ask for something. Song searches go to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>.<span data-lyrics> When you select Lyrics, that song’s title and artist go to LRCLIB, along with this site’s name and address. Lyrics aren’t saved or included in exports.</span></p>
+  <p>After your first visit, the site also works offline, except for searching MusicBrainz<span data-lyrics> and loading lyrics</span>.</p>
 
   <h3>Open source</h3>
   <p>The code for <span data-name></span> is free to use, change, and share under the MIT License. <a id="source" target="_blank" rel="noopener" hidden></a></p>

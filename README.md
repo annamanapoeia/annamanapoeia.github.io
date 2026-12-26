@@ -2,7 +2,7 @@
 
 A website for mapping how songs lead to other songs. Songs are linked by one-way paths, paths form a web, and webs can be merged, viewed in 3D, and shared as files.
 
-It is plain HTML, CSS, and JavaScript. There is no build step, account, API key, or server to run, so anyone can host their own copy for free. This guide shows how.
+It is plain HTML, CSS, and JavaScript. Song search and lyric previews use two free public APIs. There is no build step, account, API key, or server to run, so anyone can host their own copy for free. This guide shows how.
 
 ## What you need
 
@@ -41,6 +41,7 @@ Open `index.html` in a text editor. Everything you would normally change is in o
 | `og:title`, `og:description` | Name and summary in link previews. Match them to the two above |
 | `tagline` | First line of the Guide |
 | `iconText` | Description of your icon for people using screen readers |
+| `lyricLines` | How many lines a lyric preview shows. Use `0` to turn lyrics off |
 | `colors` | Colors of the pages and the 3D view, as six-digit hex codes |
 | `songs` | The starter web and the example list in the Guide: title, artist, album. A song can have a fourth value, which is how the Guide shows it. Use `[]` for no starter web |
 
@@ -68,7 +69,7 @@ To use another static host, upload the same files there. Use an `https` address,
 
 ## 4. Check your copy
 
-- The starter web loads, and search finds songs.
+- The starter web loads, search finds songs, and Lyrics shows a preview.
 - The small gray text at the bottom left shows your address.
 - The navbar and source links go to your pages, if you kept them.
 - After one visit, the site still opens with your connection off.
@@ -81,8 +82,8 @@ Edit or upload the changed files, and the site republishes itself. When you take
 
 - `index.html`: settings, page, and Guide
 - `style.css`: design
-- `core.js`: song matching, paths, deploy rules, import and export, merging, search ranking
-- `app.js`: interface, storage, and MusicBrainz requests
+- `core.js`: song matching, paths, deploy rules, import and export, merging, search ranking, lyric matching
+- `app.js`: interface, storage, and requests to MusicBrainz and LRCLIB
 - `viz.js`: 3D view, drawn on a canvas with no libraries
 - `sw.js`, `manifest.webmanifest`: offline use and installation
 - `core.test.js`: tests for the rules and settings
@@ -93,7 +94,22 @@ Edit or upload the changed files, and the site republishes itself. When you take
 
 - **Webs stay in each visitor's browser.** You can't see them, and clearing site data deletes them. Visitors can keep copies with "Back up all webs."
 - **Two copies under one address share saved webs.** This happens with two copies in different folders of the same `github.io` address.
-- **Song search uses the [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API).** It is free for non-commercial use and allows one request per second, a limit `app.js` already follows. If your site is commercial, contact MusicBrainz first. Search text is sent to MusicBrainz; webs are not.
+
+## APIs
+
+Visitors' browsers call both services directly. Neither needs a key, and webs are never sent to them.
+
+| | MusicBrainz | LRCLIB |
+| --- | --- | --- |
+| Used for | Song search | Lyric previews |
+| Called | When someone types a search | When someone selects Lyrics |
+| What is sent | The search text | The song's title and artist, plus your site's name and address |
+| Limits | One request per second, which `app.js` follows | [About 45 to 90 requests a minute](https://lrclib.net/docs) for each visitor's IP address. `app.js` waits when LRCLIB asks it to |
+| Terms | [Free for non-commercial use](https://musicbrainz.org/doc/MusicBrainz_API). Contact them first if your site is commercial | [Open to all users and applications](https://lrclib.net/docs) |
+
+Lyrics are kept only until the page is closed. They are never saved, exported, or included in these files.
+
+LRCLIB being open doesn't make the lyrics free to reuse. Most are owned by their songwriters or publishers, so previews are short and link to LRCLIB for the rest. Set `lyricLines` to `0` if you don't want lyrics on your copy.
 
 ## License
 
