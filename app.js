@@ -1,12 +1,12 @@
 (function () {
   'use strict';
-  var C = window.Core, $ = function (id) { return document.getElementById(id); };
+  var SITE = window.SITE, C = window.Core, $ = function (id) { return document.getElementById(id); };
   // These keys keep the site's earlier names so webs already saved in a browser still load.
   var KEY = 'hypnosphere:v1', OLD = 'songpath:v1', saveFailed = false, viewCache = null, state = load();
 
   /* ---------- storage: this browser only ---------- */
   function valid(s) { return s && Array.isArray(s.webs) && s.webs.length && s.webs.every(function (w) { return w.id && w.songs && Array.isArray(w.paths) && Array.isArray(w.draft); }); }
-  function fresh(empty) { var w = empty ? C.newWeb('My web') : C.starterWeb(); return { webs: [w], current: w.id, on: [w.id], draft: [], started: true }; }
+  function fresh(empty) { var w = empty || !hasStarter() ? C.newWeb('My web') : C.starterWeb(SITE.songs); return { webs: [w], current: w.id, on: [w.id], draft: [], started: true }; }
   // Versions before the Webs tab had one open web, with the unfinished path stored inside it.
   function upgrade(s) {
     if (!Array.isArray(s.on)) {
@@ -90,7 +90,7 @@
       rows = Object.keys(w.songs).map(function (k) { return { song: w.songs[k], paths: [] }; }).sort(function (a, b) { return a.song.title.localeCompare(b.song.title); });
       if (rows.length) label.textContent = on.length > 1 ? 'All songs in ' + on.length + ' webs' : 'All songs in this web';
       else if (!on.length) empty.append(el('p', { textContent: 'No webs are checked, so there’s nothing to explore.' }), el('button', { className: 'text', textContent: 'Choose webs', on: function () { show('webs'); } }));
-      else empty.append(el('p', { textContent: (on.length > 1 ? 'These webs are empty.' : 'This web is empty.') + ' Search for a song, add the next one, then deploy the path.' }), el('button', { className: 'text', textContent: 'Open the starter web', on: starter }));
+      else empty.append(el('p', { textContent: (on.length > 1 ? 'These webs are empty.' : 'This web is empty.') + ' Search for a song, add the next one, then deploy the path.' }), hasStarter() ? el('button', { className: 'text', textContent: 'Open the starter web', on: starter }) : '');
     }
     list.replaceChildren.apply(list, rows.map(function (r) {
       return el('li', {}, el('button', { className: 'row', on: function () { choose(r.song); } }, songEl(r.song), r.paths.length ? el('span', { className: 'via', textContent: r.paths.length > 2 ? r.paths.length + ' paths' : r.paths.join(', '), title: r.paths.join(', ') }) : null));
@@ -232,7 +232,8 @@
     open('Paste playlist', [el('label', {}, 'One song per line, in order', ta), el('label', {}, 'Line format', sel), pv, msg, el('div', { className: 'btns' }, go)]); ta.focus();
   };
 
-  function starter() { addWebs([C.starterWeb()]); }
+  function hasStarter() { return SITE.songs.length > 1; }
+  function starter() { addWebs([C.starterWeb(SITE.songs)]); }
 
   /* ---------- webs ---------- */
   function unique(name) { var n = name, i = 2, has = function (x) { return state.webs.some(function (w) { return w.name === x; }); }; while (has(n)) n = name + ' (' + i++ + ')'; return n; }
@@ -264,7 +265,7 @@
   };
   function pasteWeb() {
     var ta = el('textarea', { 'aria-label': 'Exported text', spellcheck: false }), err = el('p', { className: 'err', role: 'alert' });
-    open('Paste web text', [el('p', { textContent: 'Paste text copied from an Orion’s Belt export.' }), ta, err, el('div', { className: 'btns' }, el('button', { className: 'primary', textContent: 'Add web', on: function () {
+    open('Paste web text', [el('p', { textContent: 'Paste text copied from a web export.' }), ta, err, el('div', { className: 'btns' }, el('button', { className: 'primary', textContent: 'Add web', on: function () {
       if (take([{ text: ta.value }])) dlg.close(); else { err.textContent = problems[0]; problems = []; render(); }
     } }))]); ta.focus();
   }
@@ -399,6 +400,16 @@
     $('tab-' + n).onclick = function () { show(n); };
     $('tab-' + n).onkeydown = function (e) { var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); show(names[(i + d + names.length) % names.length], true); } };
   });
+  /* ---------- site settings, from the top of index.html ---------- */
+  function link(id, x) { $(id).hidden = !x; if (x) { $(id).href = x.url; $(id).textContent = x.label; } }
+  document.querySelectorAll('[data-name]').forEach(function (n) { n.textContent = document.title.replace(/'/g, '’'); });
+  $('tagline').textContent = SITE.tagline; $('art').alt = SITE.iconText;
+  link('source', SITE.source);
+  link('profile', SITE.profile);
+  if (SITE.profile) $('profile').setAttribute('aria-label', SITE.profile.label + ' on ' + SITE.profile.on + ', opens in a new tab');
+  $('example').hidden = $('exampleText').hidden = !hasStarter();
+  $('example').replaceChildren(...SITE.songs.map(function (s) { return el('li', { textContent: s[3] || s[0] + ', ' + s[1] }); }));
+
   // Shows the address in the browser's address bar, so screenshots say where they came from.
   function showUrl() {
     var u = location.href.replace(/^https?:\/\//, '').replace(/\/$/, '');

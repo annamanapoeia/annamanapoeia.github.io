@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- ============================ SETTINGS ============================
+     Everything you would change for your own copy is in this block.
+     The README explains each setting and the few things kept in other files. -->
 <title>Orion's Belt</title>
 <meta name="description" content="Log playlists as one-way paths and explore the web of songs they form.">
 <link rel="canonical" href="https://annamanapoeia.github.io/">
@@ -11,7 +14,62 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://annamanapoeia.github.io/">
 <meta property="og:image" content="https://annamanapoeia.github.io/icon-512.png">
-<meta name="theme-color" content="#050209">
+<script>
+window.SITE = {
+  // The site name comes from <title> above.
+  tagline: 'Mapping the galaxy one star at a time.',
+
+  // Link at the right end of the navbar. Use null for no link.
+  profile: { label: '@djankhwalker', on: 'Facebook', url: 'https://www.facebook.com/share/1DrhA86UPF/' },
+
+  // Link at the end of the Guide. Use null for no link.
+  source: { label: 'View the source on GitHub', url: 'https://github.com/annamanapoeia/annamanapoeia.github.io' },
+
+  // Description of icon-512.png for people using screen readers.
+  iconText: 'Neon line drawing of a seated woman filled with stars',
+
+  // Six-digit hex colors, used by the pages and the 3D view.
+  colors: {
+    background: '#050209',
+    panel: '#0e0719',     // boxes and windows
+    text: '#f3ecff',
+    muted: '#ab9cc9',     // secondary text
+    accent: '#d37bff',    // lines, links, and outlines
+    highlight: '#f3c4ff', // headings and song nodes
+    glow: '#5b1cff',      // deep neon glow
+    danger: '#ff9db4'     // errors and delete buttons
+  },
+
+  // The starter web, in order: title, artist, album (can be '').
+  // An optional fourth value is the wording shown in the Guide. Use [] for no starter web.
+  songs: [
+    ['Orion’s Belt', 'Sabrina Claudio', 'Confidently Lost'],
+    ['Three Blind Mice', 'Traditional', '', 'Three Blind Mice'],
+    ['Talking Body', 'Tove Lo', 'Queen of the Clouds'],
+    ['Problem', 'Ariana Grande', 'My Everything'],
+    ['Puzzle Box', 'REZZ × Subtronics', 'Puzzle Box', 'Puzzle Box, Subtronics, REZZ'],
+    ['Blame', 'Calvin Harris', 'Motion'],
+    ['Straight Up', 'Paula Abdul', 'Forever Your Girl'],
+    ['Abracadabra', 'Lady Gaga', 'MAYHEM'],
+    ['Uma Thurman', 'Fall Out Boy', 'American Beauty/American Psycho'],
+    ['House of Memories', 'Panic! at the Disco', 'Death of a Bachelor'],
+    ['Love You Like a Love Song', 'Selena Gomez & the Scene', 'When the Sun Goes Down'],
+    ['Babylon', 'Taylor Swift', 'The Life of a Showgirl: The Encore'],
+    ['Maneater', 'Nelly Furtado', 'Loose'],
+    ['Slave to the Rhythm', 'Michael Jackson', 'Xscape'],
+    ['Tiny Dancer', 'Elton John', 'Madman Across the Water'],
+    ['All the Things She Said', 't.A.T.u.', '200 km/h in the Wrong Lane']
+  ]
+};
+</script>
+<!-- ========================== END SETTINGS ========================== -->
+
+<meta name="theme-color" content="">
+<script>
+// Applies the colors before anything is drawn.
+Object.keys(SITE.colors).forEach(function (k) { document.documentElement.style.setProperty('--' + k, SITE.colors[k]); });
+document.querySelector('meta[name=theme-color]').content = SITE.colors.background;
+</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -21,7 +79,7 @@
 </head>
 <body>
 <header class="top">
-  <h1><img src="./icon-192.png" alt="" width="40" height="40">Orion’s Belt</h1>
+  <h1><img src="./icon-192.png" alt="" width="40" height="40"><span data-name></span></h1>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-explore" aria-controls="app" aria-selected="true">Explore</button>
     <button role="tab" id="tab-webs" aria-controls="websView" aria-selected="false" tabindex="-1">Webs</button>
@@ -29,7 +87,7 @@
     <button role="tab" id="tab-info" aria-controls="infoView" aria-selected="false" tabindex="-1">Guide</button>
   </nav>
   <button id="webBtn" class="web-btn"><span id="webName"></span><span class="muted" id="webCount"></span></button>
-  <a class="nav-link" href="https://www.facebook.com/share/1DrhA86UPF/" target="_blank" rel="noopener" aria-label="@djankhwalker on Facebook, opens in a new tab">@djankhwalker</a>
+  <a class="nav-link" id="profile" target="_blank" rel="noopener" hidden></a>
 </header>
 <main>
 <div id="app" class="view" role="tabpanel" aria-labelledby="tab-explore">
@@ -59,29 +117,12 @@
   <div class="viz-panel" id="vizPanel" aria-live="polite"></div>
 </div>
 <div id="infoView" class="page" role="tabpanel" aria-labelledby="tab-info" tabindex="0" hidden><article class="page-in prose">
-  <img class="art" src="./icon-512.png" alt="Neon line drawing of a seated woman filled with stars" width="512" height="512">
-  <h2>How Orion’s Belt works</h2>
-  <p>Orion’s Belt: Mapping the galaxy one star at a time. When one song brings another to mind, you link the first to the second. A series of links is called a path, and all your paths together make a web.</p>
+  <img class="art" src="./icon-512.png" alt="" id="art" width="512" height="512">
+  <h2>How <span data-name></span> works</h2>
+  <p><span data-name></span>: <span id="tagline"></span> When one song brings another to mind, you link the first to the second. A series of links is called a path, and all your paths together make a web.</p>
   <p>The connection can be in the lyrics, theme, story, sound, or idea, or in what the songs are used for. All links are added by users, never generated by the site. Webs can be shared with friends and combined.</p>
-  <p>This is an example of a path. Each song leads to the next. It’s also the Starter web that new visitors begin with.</p>
-  <ul class="trail">
-    <li>Orion’s Belt, Sabrina Claudio</li>
-    <li>Three Blind Mice</li>
-    <li>Talking Body, Tove Lo</li>
-    <li>Problem, Ariana Grande</li>
-    <li>Puzzle Box, Subtronics, REZZ</li>
-    <li>Blame, Calvin Harris</li>
-    <li>Straight Up, Paula Abdul</li>
-    <li>Abracadabra, Lady Gaga</li>
-    <li>Uma Thurman, Fall Out Boy</li>
-    <li>House of Memories, Panic! at the Disco</li>
-    <li>Love You Like a Love Song, Selena Gomez &amp; the Scene</li>
-    <li>Babylon, Taylor Swift</li>
-    <li>Maneater, Nelly Furtado</li>
-    <li>Slave to the Rhythm, Michael Jackson</li>
-    <li>Tiny Dancer, Elton John</li>
-    <li>All the Things She Said, t.A.T.u.</li>
-  </ul>
+  <p id="exampleText">This is an example of a path. Each song leads to the next. It’s also the Starter web that new visitors begin with.</p>
+  <ul class="trail" id="example"></ul>
 
   <h3>Make a path</h3>
   <ol>
@@ -125,14 +166,14 @@
   <p>After your first visit, the site also works offline, except for searching MusicBrainz.</p>
 
   <h3>Open source</h3>
-  <p>The code for Orion’s Belt is free to use, change, and share under the MIT License. <a href="https://github.com/annamanapoeia/annamanapoeia.github.io" target="_blank" rel="noopener">View the source on GitHub</a>.</p>
+  <p>The code for <span data-name></span> is free to use, change, and share under the MIT License. <a id="source" target="_blank" rel="noopener" hidden></a></p>
 </article></div>
 </main>
 <p class="site-url" id="siteUrl"></p>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 <dialog id="dlg" aria-labelledby="dlgH"></dialog>
 <input type="file" id="file" accept=".json,.txt,application/json,text/plain" multiple hidden>
-<noscript>Orion’s Belt needs JavaScript.</noscript>
+<noscript>This site needs JavaScript.</noscript>
 <script defer src="./core.js"></script>
 <script defer src="./viz.js"></script>
 <script defer src="./app.js"></script>

@@ -1,4 +1,4 @@
-/* Orion's Belt core: pure data rules. No DOM, no storage. */
+/* Core: pure data rules. No DOM, no storage. */
 (function (root) {
   'use strict';
   var FORMAT = 'orions-belt-web', BACKUP = 'orions-belt-backup', VERSION = 1;
@@ -93,16 +93,10 @@
     return { nodes: Object.keys(web.songs).map(function (id) { return web.songs[id]; }), edges: Array.from(stepSet(web)).map(function (s) { return JSON.parse(s); }) };
   }
   function deploy(web) { return deployTo(web, web); }
-  // The web new visitors start with: one path, matching the list in the Guide tab.
-  function starterWeb() {
+  // The web new visitors start with: one path through the songs in the site settings.
+  function starterWeb(songs) {
     var w = newWeb('Starter web');
-    [['Orion’s Belt', 'Sabrina Claudio', 'Confidently Lost'], ['Three Blind Mice', 'Traditional', ''], ['Talking Body', 'Tove Lo', 'Queen of the Clouds'],
-      ['Problem', 'Ariana Grande', 'My Everything'], ['Puzzle Box', 'REZZ × Subtronics', 'Puzzle Box'], ['Blame', 'Calvin Harris', 'Motion'],
-      ['Straight Up', 'Paula Abdul', 'Forever Your Girl'], ['Abracadabra', 'Lady Gaga', 'MAYHEM'], ['Uma Thurman', 'Fall Out Boy', 'American Beauty/American Psycho'],
-      ['House of Memories', 'Panic! at the Disco', 'Death of a Bachelor'], ['Love You Like a Love Song', 'Selena Gomez & the Scene', 'When the Sun Goes Down'],
-      ['Babylon', 'Taylor Swift', 'The Life of a Showgirl: The Encore'], ['Maneater', 'Nelly Furtado', 'Loose'], ['Slave to the Rhythm', 'Michael Jackson', 'Xscape'],
-      ['Tiny Dancer', 'Elton John', 'Madman Across the Water'], ['All the Things She Said', 't.A.T.u.', '200 km/h in the Wrong Lane']
-    ].forEach(function (s) { append(w, { title: s[0], artist: s[1], album: s[2] }); });
+    songs.forEach(function (s) { append(w, { title: s[0], artist: s[1], album: s[2] }); });
     deploy(w);
     return w;
   }
@@ -120,8 +114,8 @@
   function exportAll(webs) { return { format: BACKUP, version: VERSION, webs: webs.map(exportWeb) }; }
   function str(v, max) { return typeof v === 'string' ? v.slice(0, max || 500) : ''; }
   function importOne(d) {
-    if (!d || (d.format !== FORMAT && OLD_WEB.indexOf(d.format) < 0) || !Array.isArray(d.songs) || !Array.isArray(d.paths)) throw new Error('This isn’t an Orion’s Belt web.');
-    if (d.version > VERSION) throw new Error('This web was made with a newer version of Orion’s Belt.');
+    if (!d || (d.format !== FORMAT && OLD_WEB.indexOf(d.format) < 0) || !Array.isArray(d.songs) || !Array.isArray(d.paths)) throw new Error('This isn’t a web exported from this site.');
+    if (d.version > VERSION) throw new Error('This web was made with a newer version of this site.');
     var web = newWeb(str(d.name, 80) || 'Imported web'), ids = new Map(), keys = new Map();
     d.songs.forEach(function (s) {
       if (!s || !str(s.title).trim() || !str(s.artist).trim() || (typeof s.id !== 'string')) throw new Error('A song in this file is missing its title or artist.');
@@ -143,7 +137,7 @@
   }
   function importText(text) {
     var d;
-    try { d = JSON.parse(text); } catch (e) { throw new Error('That isn’t readable Orion’s Belt data. Check that all of it was included.'); }
+    try { d = JSON.parse(text); } catch (e) { throw new Error('That isn’t a readable web. Check that all of it was included.'); }
     if (d && (d.format === BACKUP || OLD_BACKUP.indexOf(d.format) >= 0) && Array.isArray(d.webs)) return d.webs.map(importOne);
     return [importOne(d)];
   }

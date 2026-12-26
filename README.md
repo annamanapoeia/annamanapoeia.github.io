@@ -22,23 +22,34 @@ On Windows, use `py` instead of `python3`. Then open http://localhost:8000.
 
 ## 2. Make it yours
 
-Change these before publishing:
+Open `index.html` in a text editor. Everything you would normally change is in one block near the top, between `SETTINGS` and `END SETTINGS`. Keep the quotes and commas as they are, and write an apostrophe inside single quotes as `’`.
 
-| What | Where |
+**Change these before publishing**
+
+| Setting | What it does |
 | --- | --- |
-| Site address | `index.html`: the `canonical`, `og:url`, and `og:image` lines near the top |
-| Profile link in the navbar | `index.html`: the line with `class="nav-link"`. Change the address, the name, and the `aria-label`, or delete the line |
-| Source code link | `index.html`: "View the source on GitHub", at the end of the Guide |
-| Icon artwork | Replace `favicon.png` (64 × 64), `icon-192.png` (192 × 192), `icon-512.png`, and `icon-maskable.png` (both 512 × 512), keeping the file names. See [License](#license) |
+| `canonical`, `og:url`, `og:image` | Your site's address, used by search engines and link previews. Keep `icon-512.png` at the end of the last one |
+| `profile` | Link at the right end of the navbar: its text (`label`), the site it's on (`on`), and its address (`url`). Use `null` for no link |
+| `source` | Link at the end of the Guide: its text and address. Use `null` for no link |
 
-Change these if you like:
+**Change these if you like**
 
-| What | Where |
+| Setting | What it does |
 | --- | --- |
-| Site name | Search for `Orion` in `index.html`, `manifest.webmanifest`, `app.js`, and `core.js`. One result is a song title in the starter web |
-| Colors | `style.css`: the main values are at the top. The 3D view's colors are in `viz.js` |
-| Songs new visitors start with | `core.js`: the list in `starterWeb()`. Change the matching list in the Guide in `index.html` too |
-| Guide text | `index.html`: the section with `id="infoView"` |
+| `<title>` | Site name, used in the browser tab, header, and Guide |
+| `description` | Summary for search engines |
+| `og:title`, `og:description` | Name and summary in link previews. Match them to the two above |
+| `tagline` | First line of the Guide |
+| `iconText` | Description of your icon for people using screen readers |
+| `colors` | Colors of the pages and the 3D view, as six-digit hex codes |
+| `songs` | The starter web and the example list in the Guide: title, artist, album. A song can have a fourth value, which is how the Guide shows it. Use `[]` for no starter web |
+
+**Two things have to stay in other files**
+
+- **Installed app name:** `manifest.webmanifest`. Match `name`, `short_name`, `description`, `background_color`, and `theme_color` to your settings. Browsers read this file directly.
+- **Icons:** replace `favicon.png` (64 × 64), `icon-192.png` (192 × 192), `icon-512.png`, and `icon-maskable.png` (both 512 × 512), keeping the file names. See [License](#license).
+
+If you have [Node.js](https://nodejs.org/), run `node core.test.js` to check your settings. It reports a mismatched app name, a bad color, or a song without an artist.
 
 All other links are relative, so the site works at any address, including inside a folder.
 
@@ -59,23 +70,22 @@ To use another static host, upload the same files there. Use an `https` address,
 
 - The starter web loads, and search finds songs.
 - The small gray text at the bottom left shows your address.
-- The navbar and source links go to your pages.
+- The navbar and source links go to your pages, if you kept them.
 - After one visit, the site still opens with your connection off.
-
-If you changed `core.js` or the starter songs and have [Node.js](https://nodejs.org/) installed, run `node core.test.js`. It checks the rules and that both song lists match.
 
 ## Updating your copy
 
-Edit or upload the changed files, and the site republishes itself. If you add or rename a file the site loads, add it to `FILES` in `sw.js` so it works offline, and change the `CACHE` name there.
+Edit or upload the changed files, and the site republishes itself. When you take a newer `index.html` from the original, copy your settings block into it. Returning visitors keep their own webs, so a new starter web only appears for new visitors. If you add or rename a file the site loads, add it to `FILES` in `sw.js` so it works offline, and change the `CACHE` name there.
 
 ## Files
 
-- `index.html`, `style.css`: page, Guide, and design
+- `index.html`: settings, page, and Guide
+- `style.css`: design
 - `core.js`: song matching, paths, deploy rules, import and export, merging, search ranking
 - `app.js`: interface, storage, and MusicBrainz requests
 - `viz.js`: 3D view, drawn on a canvas with no libraries
 - `sw.js`, `manifest.webmanifest`: offline use and installation
-- `core.test.js`: tests
+- `core.test.js`: tests for the rules and settings
 - `PLAN.md`: product rules and known limits
 - `*.woff2`, `*.png`: fonts and icons
 

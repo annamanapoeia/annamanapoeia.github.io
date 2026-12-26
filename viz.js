@@ -89,8 +89,11 @@
     }
 
     /* ---------- drawing ---------- */
+    var col = window.SITE.colors;
+    // Hex color with opacity, optionally mixed half and half with a second color.
+    function rgba(hex, o, hex2) { var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.substr(i, 2), 16); return hex2 ? (v + parseInt(hex2.substr(i, 2), 16)) >> 1 : v; }); return 'rgba(' + c.join() + ',' + o + ')'; }
     var glow = document.createElement('canvas'); glow.width = glow.height = 64;
-    (function () { var g = glow.getContext('2d'), c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(214,120,255,.95)'); c.addColorStop(0.25, 'rgba(150,60,255,.55)'); c.addColorStop(1, 'rgba(80,20,255,0)'); g.fillStyle = c; g.fillRect(0, 0, 64, 64); })();
+    (function () { var g = glow.getContext('2d'), c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, rgba(col.accent, 0.95)); c.addColorStop(0.25, rgba(col.accent, 0.55, col.glow)); c.addColorStop(1, rgba(col.glow, 0)); g.fillStyle = c; g.fillRect(0, 0, 64, 64); })();
     function fade(d) { var t = (d - dist) / (radius || 1); return Math.max(0.16, Math.min(1, 0.68 - t * 0.45)) * Math.min(1, Math.max(0, (d - 12) / (dist * 0.25))); }
     function draw() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
@@ -102,8 +105,8 @@
         var a = e.a, b = e.b; if (!a.s || !b.s || a === b) return;
         var out = a === selected, f = fade((a.d + b.d) / 2) * (out ? 1 : (selected ? 0.45 : 1) * thin);
         ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy);
-        ctx.strokeStyle = 'rgba(105,45,255,' + f * 0.35 + ')'; ctx.lineWidth = out ? 7 : 4.5; if (out || !busy) ctx.stroke();
-        ctx.strokeStyle = out ? 'rgba(246,205,255,' + Math.max(f, 0.75) + ')' : 'rgba(205,115,255,' + f * 0.9 + ')'; ctx.lineWidth = out ? 2 : 1.2; ctx.stroke();
+        ctx.strokeStyle = rgba(col.glow, f * 0.35); ctx.lineWidth = out ? 7 : 4.5; if (out || !busy) ctx.stroke();
+        ctx.strokeStyle = out ? rgba(col.highlight, Math.max(f, 0.75)) : rgba(col.accent, f * 0.9); ctx.lineWidth = out ? 2 : 1.2; ctx.stroke();
         // Arrowhead: steps only run one way.
         var dx = b.sx - a.sx, dy = b.sy - a.sy, l = Math.hypot(dx, dy); if (l < 30 || (busy && !out && l < 90)) return;
         var ux = dx / l, uy = dy / l, k = out ? 6 : 4.5, px = a.sx + dx * 0.62, py = a.sy + dy * 0.62;
@@ -113,8 +116,8 @@
       order.forEach(function (o) {
         var on = o === selected, f = fade(o.d) * (selected && !on && !near.has(o.id) ? 0.55 : 1), r = size(o);
         ctx.globalAlpha = on ? 1 : f; ctx.drawImage(glow, o.sx - r * 3.4, o.sy - r * 3.4, r * 6.8, r * 6.8);
-        ctx.beginPath(); ctx.arc(o.sx, o.sy, r, 0, TAU); ctx.fillStyle = on ? '#fff' : '#f3c4ff'; ctx.fill();
-        if (on) { ctx.beginPath(); ctx.arc(o.sx, o.sy, r + 6, 0, TAU); ctx.strokeStyle = '#d37bff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(o.sx, o.sy, r, 0, TAU); ctx.fillStyle = on ? '#fff' : col.highlight; ctx.fill();
+        if (on) { ctx.beginPath(); ctx.arc(o.sx, o.sy, r + 6, 0, TAU); ctx.strokeStyle = col.accent; ctx.lineWidth = 1.5; ctx.stroke(); }
       });
       ctx.globalAlpha = 1;
       // Titles: selected first, then its next songs, then the nearest. Overlapping ones are skipped.
@@ -131,7 +134,7 @@
         if (labels.some(function (b) { return box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h; })) continue;
         labels.push(box);
         ctx.globalAlpha = on || near.has(o.id) ? 1 : Math.max(0.5, fade(o.d)) * (selected ? 0.75 : 1);
-        ctx.strokeStyle = '#050209'; ctx.lineWidth = 4; ctx.strokeText(t, x, o.sy); ctx.fillStyle = on ? '#fff' : '#f3ecff'; ctx.fillText(t, x, o.sy);
+        ctx.strokeStyle = col.background; ctx.lineWidth = 4; ctx.strokeText(t, x, o.sy); ctx.fillStyle = on ? '#fff' : col.text; ctx.fillText(t, x, o.sy);
       }
       ctx.globalAlpha = 1;
     }

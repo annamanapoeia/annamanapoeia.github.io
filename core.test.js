@@ -46,6 +46,9 @@ const gr=C.graph(u);A.equal(gr.nodes.length,6);A.equal(gr.edges.length,src.size)
 A.equal(JSON.stringify([b,c]),JSON.stringify(JSON.parse(before).slice(1)));A.equal(next(a,'R'),'NewS');A.equal(Object.keys(a.songs).length,6);
 A.ok(C.sameWeb(a,C.importText(JSON.stringify(C.exportWeb(a)))[0]));A.ok(!C.sameWeb(a,b));
 A.equal(C.exportWeb(a).format,'orions-belt-web');for(const n of ['orions-belt','hypnosphere','songpath']){A.equal(C.importText(JSON.stringify({...C.exportWeb(a),format:n+'-web'})).length,1);A.equal(C.importText(JSON.stringify({format:n+'-backup',webs:[C.exportWeb(a)]})).length,1);}console.log('webs ok',u.paths.map(p=>p.name));}
-{const w=C.starterWeb(),html=require('fs').readFileSync(__dirname+'/index.html','utf8'),li=[...html.split('class="trail"')[1].split('</ul>')[0].matchAll(/<li>(.*?)<\/li>/g)].map(m=>m[1].replace(/&amp;/g,'&'));
-const titles=w.paths[0].songs.map(id=>w.songs[id].title);A.equal(w.paths.length,1);A.equal(titles.length,li.length);
-A.deepEqual(li.map((x,i)=>x.startsWith(titles[i])),li.map(()=>true));console.log('starter ok');}
+{const read=f=>require('fs').readFileSync(__dirname+'/'+f,'utf8'),html=read('index.html'),win={},title=html.match(/<title>(.*?)<\/title>/)[1].replace(/&amp;/g,'&');
+new Function('window','document',html.split('<script>')[1].split('</script>')[0])(win,{title});const s=win.SITE,m=JSON.parse(read('manifest.webmanifest'));
+A.equal(m.name,title,'manifest.webmanifest: name should match <title>');A.equal(m.background_color,s.colors.background,'manifest.webmanifest: background_color should match the settings');
+Object.entries(s.colors).forEach(([k,v])=>A.match(v,/^#[0-9a-f]{6}$/i,k+' should be a six-digit hex color'));
+s.songs.forEach(x=>A.ok(x[0]&&x[1],'Every starter song needs a title and an artist'));
+if(s.songs.length){const w=C.starterWeb(s.songs);A.equal(w.paths.length,1);A.equal(w.paths[0].songs.length,s.songs.length,'The same song is listed twice in a row');}console.log('settings ok');}
