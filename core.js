@@ -1,0 +1,275 @@
+/* Hypnosphere core: pure data rules. No DOM, no storage. */
+(function (root) {
+  'use strict';
+  var FORMAT = 'hypnosphere-web', BACKUP = 'hypnosphere-backup', VERSION = 1;
+  var uid = function (p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+
+  // Text describing a version rather than a different song.
+  var VERSION_NOTE = /^(live\b.*|take \d+|excerpt|rehearsals?|(feat|ft|featuring)\b.*|demo\b.*|acoustic|mono|stereo|explicit|instrumental|outtake|alternate\b.*|bonus track|.*\b(remaster|remastered)\b.*|.*\b(version|edit|mix|remix|demo|live|deluxe)( \d{4})?)$/i;
+  function cleanTitle(t) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    var out = t.replace(/\s*[([]([^()[\]]*)[)\]]/g, function (m, inner) { return VERSION_NOTE.test(inner.trim()) ? '' : m; });
+    var d = out.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    if (d && VERSION_NOTE.test(d[2].trim())) out = d[1];
+    out = out.replace(/\s+(feat\.?|ft\.|featuring)\s.+$/i, '').trim();
+    return out || t;
+  }
+  function cleanArtist(a) {
+    a = String(a || '').replace(/\s+/g, ' ').trim();
+    return a.replace(/\s*[([]?\b(feat\.?|ft\.?|featuring)\s.+$/i, '').trim() || a;
+  }
+  function norm(s) {
+    var n = String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+      .replace(/&/g, ' and ').replace(/['’‘`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    return n || String(s).trim().toLowerCase();
+  }
+  function songKey(s) { return norm(cleanTitle(s.title)) + '|' + norm(cleanArtist(s.artist)).replace(/^the /, ''); }
+
+  function newWeb(name) { return { id: uid('w'), name: name || 'My web', songs: {}, paths: [], nextPath: 1, draft: [] }; }
+  function findSong(web, s) {
+    var k = songKey(s);
+    if (web.keyed) return web.songs[k] || null;
+    var ids = Object.keys(web.songs);
+    for (var i = 0; i < ids.length; i++) if (songKey(web.songs[ids[i]]) === k) return web.songs[ids[i]];
+    return null;
+  }
+  // Reuse the web's copy, then the draft's copy, otherwise create.
+  function resolve(web, s) {
+    var hit = findSong(web, s);
+    if (hit) return hit;
+    var k = songKey(s);
+    for (var i = 0; i < web.draft.length; i++) if (songKey(web.draft[i]) === k) return web.draft[i];
+    return { id: web.keyed ? k : uid('s'), title: cleanTitle(s.title), artist: cleanArtist(s.artist), album: s.album || '', mbid: s.mbid || '' };
+  }
+  function append(web, s) {
+    var song = resolve(web, s), last = web.draft[web.draft.length - 1];
+    if (last && last.id === song.id) return false;
+    web.draft.push(song);
+    return true;
+  }
+  function stepSet(web) {
+    var set = new Set();
+    web.paths.forEach(function (p) { for (var i = 1; i < p.songs.length; i++) set.add(JSON.stringify([p.songs[i - 1], p.songs[i]])); });
+    return set;
+  }
+  function draftSteps(web) {
+    var set = stepSet(web);
+    return web.draft.map(function (s, i) { return i > 0 && !set.has(JSON.stringify([web.draft[i - 1].id, s.id])); });
+  }
+  // Songs that directly follow songId in a deployed path. One way only.
+  function branches(web, songId) {
+    var map = new Map();
+    web.paths.forEach(function (p) {
+      for (var i = 1; i < p.songs.length; i++) if (p.songs[i - 1] === songId) {
+        var id = p.songs[i];
+        if (!map.has(id)) map.set(id, { song: web.songs[id], paths: [] });
+        if (map.get(id).paths.indexOf(p.name) < 0) map.get(id).paths.push(p.name);
+      }
+    });
+    return Array.from(map.values());
+  }
+  // Save view's draft into target. The view is either target itself or a union that includes it.
+  function deployTo(view, target) {
+    if (view.draft.length < 2) return { status: 'short' };
+    var draft = view.draft, fresh = draftSteps(view).filter(Boolean).length;
+    view.draft = [];
+    if (!fresh) return { status: 'redundant' };
+    var ids = new Map(), added = new Set();
+    Object.keys(target.songs).forEach(function (id) { ids.set(songKey(target.songs[id]), id); });
+    var songs = draft.map(function (s) {
+      var k = songKey(s);
+      if (!view.songs[s.id]) added.add(k);
+      if (!ids.has(k)) { var n = Object.assign({}, s, { id: uid('s') }); target.songs[n.id] = n; ids.set(k, n.id); }
+      return ids.get(k);
+    });
+    var path = { id: uid('p'), name: 'Path ' + target.nextPath++, createdAt: new Date().toISOString(), songs: songs };
+    target.paths.push(path);
+    return { status: 'saved', path: path, songsAdded: added.size, stepsAdded: fresh };
+  }
+  // Each song once, each deployed step once, in the direction it was deployed.
+  function graph(web) {
+    return { nodes: Object.keys(web.songs).map(function (id) { return web.songs[id]; }), edges: Array.from(stepSet(web)).map(function (s) { return JSON.parse(s); }) };
+  }
+  function deploy(web) { return deployTo(web, web); }
+  // The web new visitors start with: one path, matching the list in the Info tab.
+  function starterWeb() {
+    var w = newWeb('Starter web');
+    [['Orion’s Belt', 'Sabrina Claudio', 'Confidently Lost'], ['Three Blind Mice', 'Traditional', ''], ['Talking Body', 'Tove Lo', 'Queen of the Clouds'],
+      ['Problem', 'Ariana Grande', 'My Everything'], ['Puzzle Box', 'REZZ × Subtronics', 'Puzzle Box'], ['Blame', 'Calvin Harris', 'Motion'],
+      ['Straight Up', 'Paula Abdul', 'Forever Your Girl'], ['Abracadabra', 'Lady Gaga', 'MAYHEM'], ['Uma Thurman', 'Fall Out Boy', 'American Beauty/American Psycho'],
+      ['House of Memories', 'Panic! at the Disco', 'Death of a Bachelor'], ['Love You Like a Love Song', 'Selena Gomez & the Scene', 'When the Sun Goes Down'],
+      ['Babylon', 'Taylor Swift', 'The Life of a Showgirl: The Encore'], ['Maneater', 'Nelly Furtado', 'Loose'], ['Slave to the Rhythm', 'Michael Jackson', 'Xscape'],
+      ['Tiny Dancer', 'Elton John', 'Madman Across the Water'], ['All the Things She Said', 't.A.T.u.', '200 km/h in the Wrong Lane']
+    ].forEach(function (s) { append(w, { title: s[0], artist: s[1], album: s[2] }); });
+    deploy(w);
+    return w;
+  }
+  function unusedSongs(web) {
+    var used = new Set();
+    web.paths.forEach(function (p) { p.songs.forEach(function (id) { used.add(id); }); });
+    return Object.keys(web.songs).filter(function (id) { return !used.has(id); });
+  }
+
+  function exportWeb(web) {
+    return { format: FORMAT, version: VERSION, name: web.name, exportedAt: new Date().toISOString(),
+      songs: Object.keys(web.songs).map(function (k) { return web.songs[k]; }),
+      paths: web.paths };
+  }
+  function exportAll(webs) { return { format: BACKUP, version: VERSION, webs: webs.map(exportWeb) }; }
+  function str(v, max) { return typeof v === 'string' ? v.slice(0, max || 500) : ''; }
+  function importOne(d) {
+    if (!d || (d.format !== FORMAT && d.format !== 'songpath-web') || !Array.isArray(d.songs) || !Array.isArray(d.paths)) throw new Error('This isn’t a Hypnosphere web.');
+    if (d.version > VERSION) throw new Error('This web was made with a newer version of Hypnosphere.');
+    var web = newWeb(str(d.name, 80) || 'Imported web'), ids = new Map(), keys = new Map();
+    d.songs.forEach(function (s) {
+      if (!s || !str(s.title).trim() || !str(s.artist).trim() || (typeof s.id !== 'string')) throw new Error('A song in this file is missing its title or artist.');
+      var k = songKey(s);
+      if (!keys.has(k)) {
+        var n = { id: uid('s'), title: str(s.title), artist: str(s.artist), album: str(s.album), mbid: str(s.mbid, 40) };
+        web.songs[n.id] = n; keys.set(k, n.id);
+      }
+      ids.set(s.id, keys.get(k));
+    });
+    d.paths.forEach(function (p, i) {
+      if (!p || !Array.isArray(p.songs) || p.songs.length < 2) throw new Error('A path in this file is incomplete.');
+      var songs = p.songs.map(function (id) { if (!ids.has(id)) throw new Error('A path in this file uses a song that isn’t included.'); return ids.get(id); });
+      web.paths.push({ id: uid('p'), name: str(p.name, 80) || 'Path ' + (i + 1), createdAt: str(p.createdAt, 40), songs: songs });
+      var m = /^Path (\d+)$/.exec(web.paths[i].name);
+      web.nextPath = Math.max(web.nextPath, i + 2, m ? +m[1] + 1 : 0);
+    });
+    return web;
+  }
+  function importText(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { throw new Error('That isn’t readable Hypnosphere data. Check that all of it was included.'); }
+    if (d && (d.format === BACKUP || d.format === 'songpath-backup') && Array.isArray(d.webs)) return d.webs.map(importOne);
+    return [importOne(d)];
+  }
+
+  // View any number of webs as one, without changing them. Songs are keyed by identity.
+  // Every path is kept whole; only exact repeats (same songs, same order) are dropped.
+  function union(webs) {
+    var songs = {}, homes = {}, paths = [], seen = new Set(), names = new Map(), used = new Set();
+    webs.forEach(function (w, wi) {
+      var ids = {};
+      Object.keys(w.songs).forEach(function (id) {
+        var s = w.songs[id], k = songKey(s), hit = songs[k];
+        if (!hit) hit = songs[k] = Object.assign({}, s, { id: k });
+        if (!hit.album) hit.album = s.album;
+        if (!hit.mbid) hit.mbid = s.mbid;
+        (homes[k] = homes[k] || new Set()).add(wi);
+        ids[id] = k;
+      });
+      w.paths.forEach(function (p) {
+        var list = p.songs.map(function (id) { return ids[id]; }), sig = JSON.stringify(list);
+        if (seen.has(sig)) return;
+        seen.add(sig);
+        if (!names.has(p.name)) names.set(p.name, new Set());
+        names.get(p.name).add(wi);
+        paths.push({ name: p.name, from: w.name, createdAt: p.createdAt, songs: list });
+      });
+    });
+    // Paths from different webs with the same name are told apart by web name.
+    paths.forEach(function (p) {
+      var base = names.get(p.name).size > 1 ? p.name + ' (' + p.from + ')' : p.name, n = base, i = 2;
+      while (used.has(n)) n = base + ' ' + i++;
+      used.add(n); p.name = n;
+    });
+    return { keyed: true, songs: songs, paths: paths, draft: [], shared: Object.keys(homes).filter(function (k) { return homes[k].size > 1; }).length };
+  }
+  // Turn that view into one new, independent web.
+  function combine(webs, name) {
+    var u = union(webs), out = newWeb(name), ids = {};
+    Object.keys(u.songs).forEach(function (k) { var n = Object.assign({}, u.songs[k], { id: uid('s') }); ids[k] = n.id; out.songs[n.id] = n; });
+    out.paths = u.paths.map(function (p) { return { id: uid('p'), name: p.name, createdAt: p.createdAt, songs: p.songs.map(function (k) { return ids[k]; }) }; });
+    out.nextPath = webs.reduce(function (m, w) { return Math.max(m, w.nextPath); }, out.paths.length + 1);
+    return out;
+  }
+  function sameWeb(a, b) {
+    var sig = function (w) { return JSON.stringify([w.name, Object.keys(w.songs).map(function (id) { return songKey(w.songs[id]); }).sort(), w.paths.map(function (p) { return [p.name, p.songs.map(function (id) { return songKey(w.songs[id]); })]; })]); };
+    return Object.keys(a.songs).length === Object.keys(b.songs).length && a.paths.length === b.paths.length && sig(a) === sig(b);
+  }
+
+  // order: 'title' = "Title - Artist", 'artist' = "Artist - Title"
+  function parsePlaylist(text, order, web) {
+    return text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (raw) {
+      var line = raw.replace(/^(\d{1,3}[.)]\s+|[-*•]\s+)/, '').trim();
+      if (/^https?:\/\//i.test(line)) return { raw: raw, error: 'Links can’t be read' };
+      var a, b, parts = line.split(/\t+|\s+[-–—]\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (parts.length > 1) {
+        if (order === 'artist') { b = parts[0]; a = parts.slice(1).join(' - '); }
+        else {
+          var end = parts.length - 1;
+          b = parts[end]; a = parts.slice(0, end).join(' - ');
+        }
+        return { raw: raw, song: { title: a, artist: b } };
+      }
+      var by = line.match(/^(.+)\s+by\s+(.+)$/i);
+      if (by) return { raw: raw, song: { title: by[1], artist: by[2] } };
+      var hits = Object.keys(web.songs).map(function (k) { return web.songs[k]; }).filter(function (s) { return norm(s.title) === norm(cleanTitle(line)); });
+      return hits.length === 1 ? { raw: raw, song: hits[0] } : { raw: raw, error: 'Needs an artist' };
+    });
+  }
+
+  function localSearch(web, q) {
+    var terms = norm(q).split(' ').filter(Boolean);
+    if (!terms.length) return [];
+    var all = Object.assign({}, web.songs);
+    web.draft.forEach(function (s) { all[s.id] = s; });
+    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (s) {
+      var h = norm(s.title + ' ' + s.artist + ' ' + s.album);
+      return terms.every(function (t) { return h.indexOf(t) >= 0; });
+    }).sort(function (a, b) {
+      return (norm(b.title).indexOf(terms[0]) === 0) - (norm(a.title).indexOf(terms[0]) === 0) || a.title.localeCompare(b.title);
+    }).slice(0, 12);
+  }
+
+  function tokens(q) { return (q.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || []).slice(0, 12); }
+  function mbQuery(q, wild) {
+    var ts = tokens(q);
+    var each = function (list, fields) {
+      return list.map(function (t, i) {
+        var v = wild && i === list.length - 1 && /^[\p{L}\p{N}]{2,}$/u.test(t) ? t + '*' : '"' + t + '"';
+        return '(' + fields.map(function (f) { return f + ':' + v; }).join(' OR ') + ')';
+      }).join(' AND ');
+    };
+    var main = '(' + each(ts, ['recording', 'artist']) + ')', by = q.match(/^(.+)\s+by\s+(.+)$/i);
+    if (by && tokens(by[1]).length && tokens(by[2]).length) main = '(' + main + ' OR (' + each(tokens(by[1]), ['recording']) + ' AND ' + each(tokens(by[2]), ['artist']) + '))';
+    return main + ' AND status:official AND NOT comment:(live OR karaoke OR instrumental)';
+  }
+  function rankResults(json, q) {
+    var qs = new Set(norm(q).split(' ')), groups = new Map();
+    (json.recordings || []).forEach(function (r) {
+      if (!r.title || !r['artist-credit']) return;
+      var artist = r['artist-credit'].map(function (c) { return c.name + (c.joinphrase || ''); }).join('');
+      var s = { title: cleanTitle(r.title), artist: cleanArtist(artist), album: '', mbid: r.id }, k = songKey(s);
+      var g = groups.get(k);
+      if (!g) groups.set(k, g = { song: s, count: 0, albums: new Map() });
+      (r.releases || []).forEach(function (x) {
+        g.count++;
+        var rg = x['release-group'] || {}, sec = (rg['secondary-types'] || []).length;
+        var own = !(x['artist-credit'] || []).some(function (c) { return c.name === 'Various Artists'; });
+        // Weight editions so the artist's own studio album beats compilations.
+        var weight = (own ? 1 : 0.05) * (sec ? 0.1 : 1) * (rg['primary-type'] === 'Album' ? 1 : 0.4);
+        var name = rg.title || x.title || '', al = g.albums.get(name);
+        if (!al) g.albums.set(name, al = { name: name, n: 0 });
+        al.n += weight;
+      });
+    });
+    groups.forEach(function (g) {
+      var best = Array.from(g.albums.values()).sort(function (a, b) { return b.n - a.n; })[0];
+      if (best) g.song.album = best.name;
+    });
+    return Array.from(groups.values()).map(function (g) {
+      var t = norm(g.song.title).split(' '), a = norm(g.song.artist).split(' ');
+      var extraT = t.filter(function (x) { return !qs.has(x); }).length;
+      var extraA = a.filter(function (x) { return !qs.has(x); }).length;
+      var full = extraA === 0 ? 3 : 0;
+      g.score = full - extraT * 1.5 - Math.min(extraA, 3) * 0.3 + Math.log2(1 + g.count) * 1.5;
+      return g;
+    }).sort(function (x, y) { return y.score - x.score; }).slice(0, 12).map(function (g) { return g.song; });
+  }
+
+  var api = { uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, deploy: deploy, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, deployTo: deployTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
+})(typeof self !== 'undefined' ? self : this);

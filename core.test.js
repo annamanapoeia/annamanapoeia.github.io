@@ -1,0 +1,51 @@
+const C=require('./core.js'),A=require('assert');
+const S=(t,a='X')=>({title:t,artist:a});
+const w=C.newWeb('t'); const go=(...l)=>{l.forEach(x=>C.append(w,S(x)));return C.deploy(w)};
+A.equal(go('A','B','C').status,'saved');
+A.equal(go('A','B').status,'redundant');           // pure navigation
+A.equal(go('C','B','A').status,'saved');           // reverse is new
+A.equal(go('X','B','Y').status,'saved');
+const id=t=>C.findSong(w,S(t)).id, br=t=>C.branches(w,id(t)).map(b=>b.song.title).sort().join('');
+A.equal(br('A'),'B'); A.equal(br('B'),'ACY'); A.equal(br('Y'),'');
+A.equal(go('A','B','Y').status,'redundant');       // crossing paths is browsing
+let r=go('A','B','C','Z'); A.equal(r.status,'saved'); A.equal(r.path.songs.length,4); A.equal(r.stepsAdded,1);
+A.equal(Object.keys(w.songs).length,6);
+C.append(w,S('A')); A.equal(C.append(w,S('A')),false); w.draft=[];
+const k=(t,a)=>C.songKey(S(t,a));
+A.equal(k('Heroes - 2017 Remaster','David Bowie'),k('“Heroes”','David Bowie'));
+A.equal(k('Dreams (Live at X)','The Cure'),k('dreams','Cure'));
+A.equal(k('Song (feat. Y)','Z feat. Y'),k('Song','Z'));
+A.notEqual(k('Hurt','Johnny Cash'),k('Hurt','Nine Inch Nails'));
+A.notEqual(k('Alive','P'),k('Live','P'));
+A.notEqual(k('さくら','P'),k('花','P'));
+A.equal(C.cleanTitle('(Everything I Do) I Do It for You'),'(Everything I Do) I Do It for You');
+const [i]=C.importText(JSON.stringify(C.exportWeb(w)));
+A.deepEqual(i.paths.map(p=>p.songs.map(x=>i.songs[x].title).join('')),w.paths.map(p=>p.songs.map(x=>w.songs[x].title).join('')));
+A.equal(i.nextPath,w.nextPath); A.equal(C.importText(JSON.stringify(C.exportAll([w,i]))).length,2);
+for(const b of ['{','{}','null','{"format":"songpath-web","songs":[],"paths":[{"songs":["q","r"]}]}']) A.throws(()=>C.importText(b));
+let p=C.parsePlaylist('1. Dreams - Fleetwood Mac\nHurt by Johnny Cash\nA\nnope\n99 Problems - Jay-Z\nHeroes - 2017 Remaster - David Bowie','title',w);
+A.equal(p[0].song.artist,'Fleetwood Mac');A.equal(p[1].song.title,'Hurt');A.equal(p[2].song.title,'A');A.ok(p[3].error);A.equal(p[4].song.title,'99 Problems');A.equal(k(p[5].song.title,'D'),k('Heroes','D'));
+console.log('rules ok');
+(async()=>{ if(!process.argv[2])return; for(const q of ['bohemian rhapsody queen','dreams fleetwood mac','running up that hill','hurt by johnny cash',"don't stop me now",'teardrop massive att','stand by me','dreams']){
+ for(const wild of [false,true]){let d;for(let n=0;n<6;n++){const r=await fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=100&query='+encodeURIComponent(C.mbQuery(q,wild)),{headers:{'User-Agent':'SongPathsPrototype/0.1 (concept prototype)'}});if(r.ok){d=await r.json();break} await new Promise(s=>setTimeout(s,1500))}
+ await new Promise(s=>setTimeout(s,1100)); if(!d){console.log(q,'FAILED');break}
+ if(d.count||wild){console.log('##',q,wild,d.count,C.rankResults(d,q).slice(0,4).map(s=>`${s.title} / ${s.artist} / ${s.album}`));break}}}})();
+{const a=C.newWeb('A'),b=C.newWeb('B'),c=C.newWeb('C');const g=(w,...l)=>{l.forEach(x=>C.append(w,S(x)));return C.deploy(w)};
+g(a,'P','Q','R');g(a,'R','S');g(b,'P','Q','R');g(b,'Z','q','Y');g(b,'Y','R','S');g(c,'S','P');
+const before=JSON.stringify([a,b,c]),all=[a,b,c],u=C.union(all),m=C.combine(all,'M');
+A.equal(JSON.stringify(all),before);A.equal(u.shared,4);A.equal(u.paths.length,5);A.equal(Object.keys(u.songs).length,6);
+const next=(w,t)=>C.branches(w,C.findSong(w,S(t)).id).map(x=>x.song.title).sort().join('');
+A.equal(next(u,'Q'),'RY');A.equal(next(u,'S'),'P');A.equal(next(m,'Q'),'RY');A.equal(new Set(u.paths.map(p=>p.name)).size,5);
+const st=w=>w.paths.flatMap(p=>p.songs.slice(1).map((x,i)=>C.songKey(w.songs[p.songs[i]])+'>'+C.songKey(w.songs[x])));
+const src=new Set(all.flatMap(st));for(const w of [u,m]){A.ok(st(w).every(x=>src.has(x)));A.equal(new Set(st(w)).size,src.size);}
+A.equal(Object.keys(C.union([]).songs).length,0);
+const gr=C.graph(u);A.equal(gr.nodes.length,6);A.equal(gr.edges.length,src.size);A.ok(gr.edges.every(e=>src.has(e.join('>'))));
+// Deploying from a merged view: known steps save nothing; new ones go only to the chosen web.
+['R','S','P'].forEach(x=>C.append(u,S(x)));A.equal(C.deployTo(u,a).status,'redundant');A.equal(JSON.stringify(all),before);
+['Y','R','New'].forEach(x=>C.append(u,S(x)));const r=C.deployTo(u,a);A.equal(r.stepsAdded,1);A.equal(r.songsAdded,1);
+A.equal(JSON.stringify([b,c]),JSON.stringify(JSON.parse(before).slice(1)));A.equal(next(a,'R'),'NewS');A.equal(Object.keys(a.songs).length,6);
+A.ok(C.sameWeb(a,C.importText(JSON.stringify(C.exportWeb(a)))[0]));A.ok(!C.sameWeb(a,b));
+A.equal(C.importText(JSON.stringify({...C.exportWeb(a),format:'songpath-web'})).length,1);console.log('webs ok',u.paths.map(p=>p.name));}
+{const w=C.starterWeb(),html=require('fs').readFileSync(__dirname+'/index.html','utf8'),li=[...html.split('class="trail"')[1].split('</ul>')[0].matchAll(/<li>(.*?)<\/li>/g)].map(m=>m[1]);
+const titles=w.paths[0].songs.map(id=>w.songs[id].title);A.equal(w.paths.length,1);A.equal(titles.length,16);A.equal(Object.keys(w.songs).length,16);
+A.deepEqual(li.map((x,i)=>x.startsWith(titles[i])),Array(16).fill(true));console.log('starter ok');}

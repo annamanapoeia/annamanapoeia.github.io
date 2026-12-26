@@ -1,0 +1,57 @@
+# Orion's Belt plan
+
+Orion's Belt is the site. Hypnosphere is the web protocol and file format it uses.
+
+## Purpose
+
+Turn song associations into data quickly, connect them into webs, and share those webs, with everything stored on the user's device.
+
+## Rules
+
+1. **Songs are unique.** Each song has one entry per web. Versions by the same artist count as one song; covers by other artists are separate.
+2. **Paths are single units.** A deployed path is stored whole, in order, and one way.
+3. **Only users create routes.** Steps exist only because a user deployed them. Nothing is suggested, inferred, or reversed.
+4. **Browsing isn't data.** If every step already exists in that direction, Deploy saves nothing. If any step is new, the whole path is saved.
+5. **Paths can cross.** At a shared song, the branch list shows every deployed next step and its path name.
+
+## Two windows
+
+- **Path:** the running playlist, new-step markers, remove last, clear, paste playlist, and Deploy.
+- **Branch:** search, the pinned song, and the songs that directly follow it. Choosing a song pins it and adds it to the path.
+
+## Data
+
+A web contains `songs` (id, title, artist, album, MusicBrainz id) and `paths` (id, name, date, ordered song ids). Branches are worked out from the paths and never stored separately, so they can't drift apart.
+
+Each web exports to one JSON file. Uploaded webs stay separate. "Back up all webs" puts every web in one file.
+
+## Webs
+
+The Webs tab lists every web, with a checkbox for each. Any number of files can be uploaded at once; uploaded webs are checked automatically, and exact copies are skipped. Explore shows all checked webs as one view: shared songs become one entry, exact repeat paths appear once, and paths with the same name get their web's name added. Merging creates no new steps and never changes the webs.
+
+Deploy checks for new steps across every checked web, then saves to the one chosen under "Save new paths to". "Export web" in Explore turns every checked web into one, either as a file or as a new web in the Webs tab. The new web starts unchecked, so the current session doesn't change. Each web in the list also has its own Download button.
+
+## Visualization
+
+A 3D view of the checked webs, using the same merged data as Explore. Each song is one node and each deployed step is one arrow. Spin, zoom, and tap to travel between songs. Selecting a song doesn't change the path; "Add to path" does.
+
+## Starter web
+
+New visitors begin with "Starter web", one path of 16 songs that matches the list in the Info tab. It works like any other web and can be unchecked, edited, or deleted. Existing webs are never replaced.
+
+## Search
+
+The checked webs are searched first, then [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) for title, artist, and album. No API key is needed. Songs can also be entered by hand. Lyric search is left out because no suitable open API was identified.
+
+## Stages
+
+1. **Website (this version):** all of the above, hosted on GitHub Pages, installable, and usable offline apart from online search.
+2. **Your testing:** real playlists, search matches, and the feel of the two windows.
+3. **Android APK:** package these same files, adding Android file saving and sharing.
+4. **Later options:** connection notes, Spotify import, and combining two entries for the same song.
+
+## Known limits
+
+- Songs whose titles differ by a subtitle, such as "Running Up That Hill" and "Running Up That Hill (A Deal With God)", count as different songs.
+- Searching without an artist can favor covers and compilation albums.
+- Pasted songs don't look up album names.
