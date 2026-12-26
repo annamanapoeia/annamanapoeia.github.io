@@ -399,6 +399,14 @@
     $('tab-' + n).onclick = function () { show(n); };
     $('tab-' + n).onkeydown = function (e) { var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); show(names[(i + d + names.length) % names.length], true); } };
   });
+  // Shows the address in the browser's address bar, so screenshots say where they came from.
+  function showUrl() {
+    var u = location.href.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    try { u = decodeURI(u); } catch (e) { /* show it as is */ }
+    $('siteUrl').textContent = u;
+  }
+  ['hashchange', 'popstate', 'pageshow'].forEach(function (n) { window.addEventListener(n, showUrl); });
+  showUrl();
   $('infoWebs').onclick = function () { show('webs', true); };
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { viewCache = null; state = load(); render(); } });
