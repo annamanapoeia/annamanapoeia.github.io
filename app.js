@@ -80,6 +80,21 @@
     if (t) n.append(t); if (c) n.append(el('span', { className: 'when', textContent: 'Logged pushes: ' + c }));
     return n;
   }
+  /* Every pushed song on the site leads to its star in Visualization: a star button beside it, or its title as a link.
+     This only moves the map. The path in Explore stays as it is. "w" is the web it was listed in, when that may not be checked. */
+  function starBtn(s, w) {
+    return (w || web()).songs[s.id] || C.findSong(w || web(), s) ? el('button', { type: 'button', className: 'star', title: 'Show in Visualization', 'aria-label': 'Show ' + s.title + ' in Visualization', innerHTML: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2c.8 6.2 3.8 9.2 10 10-6.2.8-9.2 3.8-10 10-.8-6.2-3.8-9.2-10-10 6.2-.8 9.2-3.8 10-10z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>', on: function () { showStar(s, w); } }) : null;
+  }
+  function songLink(s, w) { return el('button', { type: 'button', className: 'to-star', textContent: s.title, 'aria-label': 'Show ' + s.title + ' in Visualization', on: function () { showStar(s, w); } }); }
+  function showStar(s, w) {
+    var x = C.findSong(web(), s), added = false;
+    if (!x && net.on()) return notice('That song isn’t in this shared web. Go offline to see it.');
+    if (!x && w && state.webs.indexOf(w) >= 0 && state.on.indexOf(w.id) < 0) { state.on.push(w.id); commit(); added = true; x = C.findSong(web(), s); }
+    if (!x) return notice('That song isn’t in the webs you’re viewing.');
+    if (dlg.open) dlg.close(); show('viz', true);
+    if (!viz.travel(x.id)) notice(x.title + ' isn’t drawn, because this web is too large to show whole.');
+    else if (added) notice(w.name + ' is now checked, so its songs show here.');
+  }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   var noticeTimer;
   function notice(text, action, fn) {
@@ -106,6 +121,7 @@
     $('pathList').replaceChildren.apply($('pathList'), d.map(function (s, i) {
       var last = i === d.length - 1, side = el('span', {});
       if (isNew[i]) side.append(el('span', { className: 'tag', textContent: 'New step' }));
+      var star = starBtn(s); if (star) side.append(star);
       if (last) side.append(el('button', { className: 'text', textContent: 'Remove', 'aria-label': 'Remove ' + s.title, on: function () { w.draft.pop(); commit(); } }));
       return el('li', {}, songEl(s, true), side);
     }));
@@ -115,7 +131,7 @@
     $('pushHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? (live ? 'You joined with a view link, so you can explore but not push.' : 'Check a web in Webs to save this path.') : n ? plural(n, 'new step') + (live || on.length > 1 ? ', saves to ' + to.name : '') : found ? 'No new steps. Push will log ' + plural(found, 'song') + '.' : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
 
     $('pinned').hidden = !pin;
-    if (pin) $('pinned').replaceChildren(...[withDate(pin), lyricsBtn(pin)].filter(Boolean));
+    if (pin) $('pinned').replaceChildren(...[withDate(pin), lyricsBtn(pin), starBtn(pin)].filter(Boolean));
     var rows, list = $('branchList'), empty = $('branchEmpty'), label = $('branchLabel');
     empty.replaceChildren(); label.textContent = '';
     if (pin) {
@@ -132,7 +148,7 @@
     var place = (pin ? pin.id : '') + (live ? on[0].name : state.on.join()); if (place !== listed) { listed = place; rowsShown = PART; }
     var rest = rows.length - rowsShown; rows = rows.slice(0, rowsShown);
     list.replaceChildren.apply(list, rows.map(function (r) {
-      return el('li', {}, el('button', { className: 'row', on: function () { choose(r.song); } }, songEl(r.song), r.paths.length ? el('span', { className: 'via', textContent: r.paths.length > 2 ? r.paths.length + ' paths' : r.paths.join(', '), title: r.paths.join(', ') }) : null), lyricsBtn(r.song));
+      return el('li', {}, el('button', { className: 'row', on: function () { choose(r.song); } }, songEl(r.song), r.paths.length ? el('span', { className: 'via', textContent: r.paths.length > 2 ? r.paths.length + ' paths' : r.paths.join(', '), title: r.paths.join(', ') }) : null), lyricsBtn(r.song), starBtn(r.song));
     }));
     if (rest > 0) list.append(el('li', {}, el('button', { className: 'row more', textContent: 'Show more, ' + rest.toLocaleString() + ' left', on: function () { rowsShown += PART; refresh(); } })));
     $('branchScroll').scrollTop = 0;
@@ -215,7 +231,7 @@
         out.append(el('button', { className: 'sec', textContent: 'Try again', on: go }));
       });
     };
-    open(s.title, [el('p', { textContent: s.artist }), out]); go();
+    var star = starBtn(s); open(s.title, [el('div', { className: 'with-star' }, el('p', { textContent: s.artist }), star), out]); go();
   }
   function lyricsBtn(s, cls) { return LINES ? el('button', { className: cls || 'text', textContent: 'Lyrics', 'aria-label': 'Lyrics for ' + s.title, on: function () { lyrics(s); } }) : null; }
 
@@ -230,7 +246,7 @@
   function opts() { return [].slice.call(box.querySelectorAll('.opt')); }
   function draw(local, remote, msg, retry) {
     active = -1; q.removeAttribute('aria-activedescendant'); box.replaceChildren();
-    var add = function (s) { box.append(el('button', { className: 'opt', role: 'option', type: 'button', tabIndex: -1, 'aria-selected': 'false', on: function () { choose(s, 'searched'); } }, songEl(s))); };
+    var add = function (s) { box.append(el('div', { className: 'opt-row', role: 'presentation' }, el('button', { className: 'opt', role: 'option', type: 'button', tabIndex: -1, 'aria-selected': 'false', on: function () { choose(s, 'searched'); } }, songEl(s)), starBtn(s))); };
     if (local.length) { box.append(el('p', { className: 'label', textContent: net.on() ? 'In this shared web' : 'In your webs' })); local.forEach(add); }
     box.append(el('p', { className: 'label', textContent: 'MusicBrainz' }));
     remote.forEach(add);
@@ -459,7 +475,7 @@
         confirmBox('Delete ' + w.name + '?', 'This removes ' + plural(w.paths.length, 'path') + ' from this browser. Export it first if you might want it back.', 'Delete web', function () { state.webs = state.webs.filter(function (x) { return x !== w; }); state.on = state.on.filter(function (id) { return id !== w.id; }); if (!state.webs.length) { var f = fresh(true); state.webs = f.webs; state.on = f.on; state.current = f.current; } }, back, function () { dlg.close(); });
       } })),
       w.paths.length ? el('ul', { className: 'items' }, ...w.paths.slice(0, upTo).map(function (p) {
-        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: p.name }), el('span', { textContent: plural(p.songs.length, 'song') + ': ' + w.songs[p.songs[0]].title + ' → ' + w.songs[p.songs[p.songs.length - 1]].title }), stamp(p.createdAt) ? el('time', { className: 'when', dateTime: p.createdAt, textContent: 'Pushed ' + stamp(p.createdAt) }) : null),
+        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: p.name }), el('span', { className: 'seen' }, plural(p.songs.length, 'song') + ': ', songLink(w.songs[p.songs[0]], w), ' → ', songLink(w.songs[p.songs[p.songs.length - 1]], w)), stamp(p.createdAt) ? el('time', { className: 'when', dateTime: p.createdAt, textContent: 'Pushed ' + stamp(p.createdAt) }) : null),
           el('button', { className: 'text', textContent: 'Rename', 'aria-label': 'Rename ' + p.name, on: function () { rename(p, back); } }),
           el('button', { className: 'text danger', textContent: 'Delete', 'aria-label': 'Delete ' + p.name, on: function () { confirmBox('Delete ' + p.name + '?', 'Steps used only by this path will disappear. Its songs and push log entries stay in the web.', 'Delete path', function () { w.paths.splice(w.paths.indexOf(p), 1); }, back, back); } }));
       })) : el('p', { textContent: 'No paths yet.' }),
@@ -473,7 +489,7 @@
     open('Push log', [el('p', { textContent: 'Each time a song was searched and pushed to ' + w.name + ', including repeats, and each song a new branch started from. Other songs reached by exploring aren’t logged.' }),
       el('ul', { className: 'items log' }, ...all.slice(0, upTo).map(function (x) {
         var s = w.songs[x.song];
-        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: s.title }), el('span', { textContent: s.artist + (x.after ? ' · after ' + w.songs[x.after].title : ' · first in its path') }), el('span', { textContent: (x.how === 'branch' ? 'Branch started here' : 'Searched') + (x.who ? ' by ' + x.who : '') }), el('time', { className: 'when', dateTime: x.at, textContent: stamp(x.at) })),
+        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: s.title }), el('span', { className: 'seen' }, s.artist + (x.after ? ' · after ' : ' · first in its path'), x.after ? songLink(w.songs[x.after], w) : null), el('span', { textContent: (x.how === 'branch' ? 'Branch started here' : 'Searched') + (x.who ? ' by ' + x.who : '') }), el('time', { className: 'when', dateTime: x.at, textContent: stamp(x.at) })), starBtn(s, w),
           own && el('button', { className: 'text danger', textContent: 'Remove', 'aria-label': 'Remove ' + s.title + ' from the log', on: function () { w.log.splice(w.log.indexOf(x), 1); commit(); again(upTo); } }));
       })),
       all.length > upTo ? el('button', { className: 'sec', textContent: 'Show more, ' + (all.length - upTo).toLocaleString() + ' left', on: function () { again(upTo + PART); } }) : null
@@ -573,7 +589,7 @@
   function show(name, focus) {
     closeSearch(true);
     names.forEach(function (n) { var on = n === name, t = $('tab-' + n); $(TABS[n]).hidden = !on; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
-    render();
+    render(); if (name === 'info') drawExample();
     if (name === 'viz') viz.start(); else if (viz) viz.stop();
   }
   names.forEach(function (n, i) {
@@ -589,7 +605,13 @@
   link('profile', SITE.profile);
   if (SITE.profile) $('profile').setAttribute('aria-label', SITE.profile.label + ' on ' + SITE.profile.on + ', opens in a new tab');
   $('example').hidden = $('exampleText').hidden = !hasStarter();
-  $('example').replaceChildren(...SITE.songs.map(function (s) { return el('li', { textContent: s[3] || s[0] + ', ' + s[1] }); }));
+  function drawExample() {
+    $('example').replaceChildren(...SITE.songs.map(function (s) {
+      var x = C.findSong(web(), { title: s[0], artist: s[1] }), t = s[3] || s[0] + ', ' + s[1];
+      return el('li', {}, x ? el('button', { className: 'to-star', textContent: t, 'aria-label': 'Show ' + t + ' in Visualization', on: function () { showStar(x); } }) : t);
+    }));
+  }
+  drawExample();
 
   // Shows the address in the browser's address bar, so screenshots say where they came from.
   function showUrl() {
@@ -601,7 +623,7 @@
   showUrl();
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { viewCache = null; state = load(); render(); } });
-  net.init({ logDialog: logDialog, el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl, explore: function (id) { var s = web().songs[id]; show('explore'); if (s) choose(s, 'clicked'); } });
+  net.init({ logDialog: logDialog, el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl, songLink: songLink, explore: function (id) { var s = web().songs[id]; show('explore'); if (s) choose(s, 'clicked'); } });
   $('protocol').textContent = C.PROTOCOL;
   render(); save();
   if ('serviceWorker' in navigator && window.isSecureContext) try { navigator.serviceWorker.register('./sw.js').catch(function () {}); } catch (e) { /* unavailable in embedded previews */ }

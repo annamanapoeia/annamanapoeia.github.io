@@ -42,6 +42,8 @@ Webs over 600 songs are drawn by the graphics chip and arranged in the backgroun
 
 Choosing a star lists every song one step before or after it as a jump. A jump moves the map there and makes that star the start of a new branch in Explore. It isn't a step, so jumping backward doesn't break the one-way rule.
 
+Anywhere else a pushed song appears, a star button or its underlined title moves the map to it without changing the path.
+
 ## Shared webs
 
 A shared web is a group space where the messages are paths. The site starts offline every time. Going online shows only the shared web in Explore and Visualization, and Push saves only there. A person's own webs never change. Visualization keeps its offline design until then.

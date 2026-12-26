@@ -237,6 +237,15 @@ dialog{border-radius:16px}
 .person b,.chip b{font-weight:600}.person b+span,.chip b+span{color:var(--muted)}
 .viz-draft{display:flex;align-items:center;gap:var(--s4);width:100%}
 .song .seen{white-space:normal}
+
+/* the way to a song's star in Visualization */
+.star{flex:none;display:inline-grid;place-items:center;width:44px;min-height:44px;padding:0;color:var(--accent);vertical-align:middle}
+.star:hover{color:var(--highlight);filter:drop-shadow(0 0 5px var(--accent))}
+#branchList li>.text+.star{margin-left:calc(-1*var(--s3))}
+.to-star{display:inline;min-height:0;padding:0;text-align:left;font:inherit;color:var(--accent);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.to-star:hover{color:var(--highlight)}
+.with-star,.opt-row{display:flex;align-items:center}.with-star p{flex:1}.opt-row .opt{flex:1;min-width:0}
+#pathList li>span:last-child{white-space:nowrap}
 .pushes{width:100%}
 .push-row{flex:1;min-width:0;display:flex;align-items:center;text-align:left;min-height:52px}
 .tuned{display:grid;gap:var(--s3);border-block:1px solid var(--accent);padding:var(--s4) 0}
@@ -258,3 +267,4 @@ dialog{border-radius:16px}
 .d-body label.tick{display:flex;align-items:flex-start;gap:var(--s3);min-height:44px}
 .tick input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent)}
 .prose [data-online]:is(div){display:grid;gap:var(--s4)}
+.d-body .items li{padding-block:var(--s2)}
