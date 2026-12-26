@@ -221,14 +221,21 @@ dialog{border-radius:16px}
 .live-head b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live-head .net-status{flex:1;white-space:nowrap;font-size:var(--xs)}
 .live-head .text{flex:none;color:var(--accent)}
-.people{display:flex;gap:var(--s2);overflow-x:auto;padding:0 var(--s4) var(--s2);scrollbar-width:none}
+.here{display:flex;align-items:flex-start}.here .text{flex:none;padding:0 var(--s4);color:var(--accent);white-space:nowrap}
+.people{flex:1;min-width:0;display:flex;gap:var(--s2);overflow-x:auto;padding:0 var(--s4) var(--s2);scrollbar-width:none}
 .chip{display:flex;align-items:center;flex:none;max-width:11rem;border:1px solid var(--line2);border-radius:10px;padding:0 var(--s3);text-align:left;font-size:var(--xs);line-height:1.25}
 .chip:disabled{opacity:1}
 .chip:hover:not(:disabled){background:var(--raise2)}
 .chip>span:last-child{min-width:0}
-.chip b,.chip b+span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip b{font-weight:600}.chip b+span{color:var(--muted)}
+.find{position:sticky;top:calc(-1*var(--s5));z-index:1;background:var(--panel);padding-block:var(--s2)}
+.crowd{min-height:min(50vh,24rem);align-content:start;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
+.person{display:flex;align-items:center;width:100%;min-height:52px;text-align:left;border-bottom:1px solid var(--line);font-size:var(--sm);line-height:1.35}
+.person:disabled{opacity:1}.person:disabled .go{visibility:hidden}.person:hover:not(:disabled){background:var(--raise2)}
+.person>span:nth-child(2){flex:1;min-width:0}.person .go{flex:none;color:var(--accent);padding:0 var(--s3)}
+.person b,.person b+span,.chip b,.chip b+span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person b,.chip b{font-weight:600}.person b+span,.chip b+span{color:var(--muted)}
 .viz-draft{display:flex;align-items:center;gap:var(--s4);width:100%}
+.song .seen{white-space:normal}
 .pushes{width:100%}
 .push-row{flex:1;min-width:0;display:flex;align-items:center;text-align:left;min-height:52px}
 .tuned{display:grid;gap:var(--s3);border-block:1px solid var(--accent);padding:var(--s4) 0}

@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var LOG = 8463, LIVE = 28463; // Kept by relays, and passed along without being kept.
-  var MAX_EVENT = 90000, MAX_LOG = 3000, MAX_PEOPLE = 50, COLORS = 8;
+  var MAX_EVENT = 90000, MAX_LOG = 3000, MAX_PEOPLE = 200, COLORS = 8;
   var secp = null, enc = new TextEncoder(), dec = new TextDecoder();
 
   async function ready() { if (!secp) secp = await import('./secp256k1.js'); return secp; }
@@ -199,7 +199,7 @@
       if (msg.gone) { people.delete(msg.by); return on.people(); }
       if (!was && people.size >= MAX_PEOPLE) return;
       msg.seen = Date.now(); people.set(msg.by, msg); on.people();
-      if (!was || msg.hello) setTimeout(function () { here(); }, Math.random() * 800); // Let someone who just arrived or reloaded see this person too.
+      if (!was || msg.hello) setTimeout(function () { here(); }, Math.random() * Math.max(800, people.size * 40)); // Let someone who just arrived or reloaded see this person too.
     }
 
     function relay(url) {
@@ -293,6 +293,6 @@
     };
   }
 
-  var api = { idOf: idOf, readId: readId, inWeb: inWeb, newCheck: newCheck, readCheck: readCheck, prove: prove, checkProof: checkProof, webCode: webCode, readWebCode: readWebCode, ready: ready, COLORS: COLORS, LOG: LOG, LIVE: LIVE, newKey: newKey, pubOf: pubOf, newRoom: newRoom, invite: invite, readInvite: readInvite, backupCode: backupCode, readBackup: readBackup, line: line, seal: seal, unseal: unseal, batches: batches, store: store, tune: tune };
+  var api = { idOf: idOf, readId: readId, inWeb: inWeb, newCheck: newCheck, readCheck: readCheck, prove: prove, checkProof: checkProof, webCode: webCode, readWebCode: readWebCode, ready: ready, COLORS: COLORS, MAX_PEOPLE: MAX_PEOPLE, LOG: LOG, LIVE: LIVE, newKey: newKey, pubOf: pubOf, newRoom: newRoom, invite: invite, readInvite: readInvite, backupCode: backupCode, readBackup: readBackup, line: line, seal: seal, unseal: unseal, batches: batches, store: store, tune: tune };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Net = api;
 })(typeof self !== 'undefined' ? self : this);

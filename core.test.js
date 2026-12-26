@@ -93,3 +93,7 @@ A.equal(await N.checkProof(V.proof.replace(V.pid,await N.idOf(N.pubOf(N.newKey()
 const wr=N.newRoom('T & x'),b=await N.webCode(k,wr);A.deepEqual(await N.readWebCode(b),{key:k,room:{read:wr.read,name:wr.name,add:wr.add,id:wr.id}});A.equal(await N.readWebCode(b.split('.')[0]+'.'+N.invite(N.newRoom('Z'),true)),null);A.equal((await N.readWebCode(await N.webCode(k,{...wr,add:undefined}))).room.add,undefined);A.equal(await N.readBackup(b),null);A.equal(await N.readWebCode(await N.backupCode(k)),null);A.equal(await N.readBackup(await N.backupCode(k)),k);
 const r=N.newRoom('A & B.c');A.equal(N.readInvite('#join='+N.invite(r,false)).owner,undefined);r.owner=V.wid;const i=N.readInvite('#join='+N.invite(r,true));A.equal(i.owner,V.wid);A.equal(i.name,r.name);console.log('identity ok');})().catch(e=>{console.error(e);process.exit(1)});
 A.equal(C.PROTOCOL,'ob-hypnosphere 1.0');A.equal(C.exportWeb(C.newWeb('P')).protocol,C.PROTOCOL);A.ok(require('fs').readFileSync(__dirname+'/README.md','utf8').includes('version 1.0 of the **ob-hypnosphere** protocol'));
+// Where others see someone with an unfinished branch.
+{const w=C.newWeb('b'),S=(t,h)=>C.append(w,{title:t,artist:'x'},h);['A','B','C'].forEach(t=>S(t));C.push(w);const id=t=>Object.values(w.songs).find(s=>s.title===t).id;
+S('A');S('B');A.equal(C.branchStart(w),null);S('New');A.equal(C.branchStart(w),id('B'));S('C');S('Newer');A.equal(C.branchStart(w),id('B'));
+w.draft=[];S('New');A.equal(C.branchStart(w),null);S('A');A.equal(C.branchStart(w),'');console.log('branch start ok');}

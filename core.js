@@ -88,6 +88,11 @@
     var fresh = draftSteps(view), d = view.draft, leaves = d.map(function (s, i) { return i > 0 && (fresh[i] || s.how === 'searched'); });
     return d.map(function (s, i) { return s.how === 'searched' ? 'searched' : s.how === 'clicked' && leaves[i + 1] && !leaves[i] ? 'branch' : ''; });
   }
+  // The song an unfinished path leaves the web from: null if it hasn't left, '' if it didn't start on a song in the web.
+  function branchStart(view) {
+    var i = draftSteps(view).indexOf(true), from = i > 0 && view.draft[i - 1];
+    return !from ? null : view.songs[from.id] ? from.id : '';
+  }
   function logCounts(web) { var n = new Map(); (web.log || []).forEach(function (x) { n.set(x.song, (n.get(x.song) || 0) + 1); }); return n; }
   function dropSongs(web, ids) {
     var gone = new Set(ids); ids.forEach(function (id) { delete web.songs[id]; });
@@ -361,6 +366,6 @@
     return same.some(function (x) { return x.r.instrumental; }) ? { instrumental: true } : null;
   }
 
-  var api = { PROTOCOL: PROTOCOL, logMarks: logMarks, logCounts: logCounts, dropSongs: dropSongs, dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  var api = { PROTOCOL: PROTOCOL, logMarks: logMarks, branchStart: branchStart, logCounts: logCounts, dropSongs: dropSongs, dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

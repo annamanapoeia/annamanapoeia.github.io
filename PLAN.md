@@ -45,6 +45,7 @@ Webs over 600 songs are drawn by the graphics chip and arranged in the backgroun
 A shared web is a group space where the messages are paths. The site starts offline every time. Going online shows only the shared web in Explore and Visualization, and Push saves only there. A person's own webs never change. Visualization keeps its offline design until then.
 
 - **Joining:** by link. View links explore, adding links push. A first-time visitor who opens a link creates an identity (name and color, no account) and sees a short security explanation before anything connects.
+- **People here:** choosing someone in Visualization goes to the song they're on. Someone with an unfinished branch is shown at the star it starts from, and the branch stays private until pushed. Six people show in a row, and a searchable list has everyone. On the map, a group of more than three at one song shows as one name and a count.
 - **Rules:** the same as any web. Songs are unique, paths are whole and one way, and nothing is generated. Exact repeats show once.
 - **Removing:** only the person who pushed a path can remove it for everyone. Others can hide it on their own device.
 - **Identity:** a random key, either personal or only for one web. A person can have several of each. Keys lists them, copies or removes them, and goes to the web each one leads to, after asking to go online. People or programs check each other with a code and a signed proof. There is no authority, and starting a web gives no extra powers.

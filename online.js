@@ -50,11 +50,11 @@
     A.notice('Opening ' + r.name + '…'); var k = keyFor(r); if (!k.room && k.webs.indexOf(r.id) < 0) { k.webs.push(r.id); save(); }
     var l = await N.tune(r, me(r), relays, db, {
       change: function (list) { if (mine === turn && link) changed(list); },
-      people: function () { if (mine === turn && link) drawPeople(); },
+      people: function () { if (mine === turn && link) peopleSoon(); },
       status: function () { if (mine === turn && link) drawStatus(); }
     });
     if (mine !== turn) { l.leave(); return false; }
-    room = r; link = l; cache = null; spot = ''; sure = new Map(); A.done(); A.commit();
+    room = r; link = l; cache = null; spot = want = ''; sure = new Map(); A.done(); A.commit();
     freshen().then(function () { if (link === l) A.commit(); }).catch(function () {}); return true;
   }
   async function stop() { var l = link; turn++; link = room = cache = null; A.commit(); if (l) await l.leave(); }
@@ -320,40 +320,78 @@
     var s = link.status(); if (s.full) return 'This web is full';
     if (!s.open) return navigator.onLine === false ? 'No connection' + (s.waiting ? ', ' + s.waiting + ' waiting to send' : '') : 'Connecting…';
     if (!s.synced) return 'Loading…';
-    return (s.waiting ? s.waiting + ' waiting to send' : A.plural(link.people().length + 1, 'person').replace('persons', 'people') + ' online');
+    return (s.waiting ? s.waiting + ' waiting to send' : (link.people().length ? count(link.people().length + 1) + ' people' : '1 person') + ' online');
   }
   function everyone() { return [{ by: link.id, name: saved.me.name + ' (you)', color: saved.me.color, song: spot }].concat(link.people().sort(function (a, b) { return a.name.localeCompare(b.name); })); }
-  var spot = '', warned = false;
+  var spot = '', want = '', warned = false;
+  // Announces where this person is. Someone with an unfinished branch stays at the song it started from until they push,
+  // and only songs already in the web are announced, so nobody learns about an unfinished path.
+  function place() {
+    var v = view(), from; v.draft = room.draft; from = C.branchStart(v);
+    var id = from !== null ? from : v.songs[want] ? want : ''; if (id === spot) return false;
+    spot = id; link.move(id); return true;
+  }
   function drawStatus() {
     document.querySelectorAll('.net-status').forEach(function (n) { n.textContent = statusText(); });
     if (link.status().saveFailed && !warned) { warned = true; A.notice('This browser can’t keep a copy of shared webs. They’ll load from relays instead.'); }
   }
+  /* Who's here: a row of the first few, and a searchable list of everyone. Choosing someone goes to the song they're on.
+     Rows are updated in place, so a tap still lands while other people come, go, and move. */
+  var FEW = 6, crowd = null, soon = 0;
+  function peopleSoon() { if (!soon) soon = setTimeout(function () { soon = 0; if (link) drawPeople(); }, 250); }
+  function visit(by) {
+    var p = everyone().find(function (x) { return x.by === by; }), s = p && view().songs[p.song]; if (!s) return;
+    if (crowd) A.close();
+    if (!vizRef.travel(s.id)) A.notice(s.title + ' isn’t drawn, because this web is too large to show whole.', 'Open in Explore', function () { A.explore(s.id); });
+  }
+  function fill(box, list, chip) {
+    var v = view(), old = new Map(Array.from(box.children).map(function (n) { return [n.dataset.by, n]; }));
+    list.forEach(function (p, i) {
+      var n = old.get(p.by), s = v.songs[p.song], checked = sure.has(p.by); old.delete(p.by);
+      if (!n) {
+        n = el('button', { className: chip ? 'chip' : 'person', on: function () { visit(p.by); } }, dot(''), el('span', {}, el('b'), el('span')), chip ? null : el('span', { className: 'go', textContent: 'Go' }));
+        n.dataset.by = p.by;
+      }
+      if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
+      var say = (s ? 'Go to ' : '') + p.name + (checked ? ', checked by you as ' + sure.get(p.by) : '') + (s ? ', on ' + s.title : ', looking around');
+      n.disabled = !s; n.firstChild.style.background = color(p.color); if (n.getAttribute('aria-label') !== say) n.setAttribute('aria-label', say);
+      n.children[1].firstChild.textContent = p.name + (checked ? ' ✓' : ''); n.children[1].lastChild.textContent = s ? s.title : 'Looking around';
+    });
+    old.forEach(function (n) { n.remove(); });
+  }
   function drawPeople() {
     drawStatus(); var bar = document.getElementById('vizPeople'); if (!bar || !vizRef) return;
-    var v = view(), had = bar.contains(document.activeElement) ? document.activeElement.dataset.by : '', left = bar.scrollLeft;
-    bar.replaceChildren(...everyone().map(function (p) {
-      var s = v.songs[p.song], b = el('button', { className: 'chip', disabled: !s, 'aria-label': p.name + (sure.has(p.by) ? ', checked by you as ' + sure.get(p.by) : '') + (s ? ', on ' + s.title : ', looking around'), on: function () { vizRef.select(s.id); } }, dot(color(p.color)), el('span', {}, el('b', { textContent: p.name + (sure.has(p.by) ? ' ✓' : '') }), el('span', { textContent: s ? s.title : 'Looking around' })));
-      b.dataset.by = p.by; return b;
-    }));
-    bar.scrollLeft = left; if (had) { var f = bar.querySelector('[data-by="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+    var all = everyone(), more = document.getElementById('vizAll');
+    fill(bar, all.slice(0, FEW), true); more.hidden = all.length <= FEW; more.textContent = 'All ' + count(all.length);
+    if (crowd) crowd();
     tellViz();
   }
+  function count(n) { return n > N.MAX_PEOPLE ? N.MAX_PEOPLE + '+' : n; }
+  function peopleBox() {
+    var f = A.field('Find a person or song', '', 80), list = el('div', { className: 'crowd' }), none = el('p', { role: 'status' }), draw = function () {
+      if (!list.isConnected) { crowd = null; return; }
+      var q = C.norm(f.input.value), v = view(), all = everyone(), hit = all.filter(function (p) { var s = v.songs[p.song]; return !q || C.norm(p.name + ' ' + (s ? s.title + ' ' + s.artist : '')).indexOf(q) >= 0; });
+      fill(list, hit); none.textContent = q ? (hit.length ? hit.length + ' of ' + count(all.length) : 'Nobody matches.') : 'Choose someone to go to the song they’re on.';
+    };
+    f.node.className = 'find'; f.input.oninput = draw;
+    A.open('People here', [f.node, none, list]); crowd = draw; draw();
+  }
   function tellViz() {
-    var tints = new Map(); view().paths.forEach(function (p) { for (var i = 1; i < p.songs.length; i++) { var k = JSON.stringify([p.songs[i - 1], p.songs[i]]); if (!tints.has(k)) tints.set(k, color(p.color)); } });
+    var tints = view().tints; if (!tints) { tints = view().tints = new Map(); view().paths.forEach(function (p) { for (var i = 1; i < p.songs.length; i++) { var k = JSON.stringify([p.songs[i - 1], p.songs[i]]); if (!tints.has(k)) tints.set(k, color(p.color)); } }); }
     vizRef.setLive(tints, everyone().map(function (p) { return { id: p.by, name: p.name, color: color(p.color), song: p.song }; }));
   }
   function drawViz(viz) {
     vizRef = viz; var top = document.getElementById('vizLive'); top.hidden = !link;
     if (!link) { top.replaceChildren(); viz.setLive(null, null); return; }
-    if (!top.firstChild) top.append(el('div', { className: 'live-head' }, el('span', { className: 'dot live' }), el('b', { id: 'vizName' }), el('span', { className: 'muted net-status', role: 'status' }), el('button', { className: 'text', textContent: 'Invite', on: function () { inviteBox(room); } }), el('button', { className: 'text', textContent: 'Go offline', on: goOffline })), el('div', { id: 'vizPeople', className: 'people', role: 'group', 'aria-label': 'People here' }));
-    document.getElementById('vizName').textContent = room.name; drawPeople();
+    if (!top.firstChild) top.append(el('div', { className: 'live-head' }, el('span', { className: 'dot live' }), el('b', { id: 'vizName' }), el('span', { className: 'muted net-status', role: 'status' }), el('button', { className: 'text', textContent: 'Invite', on: function () { inviteBox(room); } }), el('button', { className: 'text', textContent: 'Go offline', on: goOffline })), el('div', { className: 'here' }, el('div', { id: 'vizPeople', className: 'people', role: 'group', 'aria-label': 'People here' }), el('button', { id: 'vizAll', className: 'text', hidden: true, 'aria-haspopup': 'dialog', on: peopleBox })));
+    document.getElementById('vizName').textContent = room.name; place(); drawPeople();
   }
   // Extra rows under the 3D view: who added the chosen song, the unfinished path, and recent pushes.
   function vizPanel(s) {
     if (!link) return [];
-    var v = view(), out = [], d = room.draft;
+    var v = view(), out = [], d = room.draft, from; v.draft = d; from = C.branchStart(v);
     if (s) { var by = new Map(); v.paths.forEach(function (p) { if (p.songs.indexOf(s.id) >= 0 && !by.has(p.by)) by.set(p.by, p); }); if (by.size) out.push(el('p', { className: 'muted' }, 'In paths from ', ...Array.from(by.values()).slice(0, 6).flatMap(function (p, i) { return [i ? ', ' : '', dot(color(p.color)), p.who]; }), by.size > 6 ? ', and others' : '')); }
-    if (d.length) out.push(el('div', { className: 'viz-draft' }, el('span', { className: 'song' }, el('b', { textContent: 'Your unfinished path' }), el('span', { textContent: d.map(function (x) { return x.title; }).join(' → ') })), room.add ? el('button', { className: 'primary', textContent: 'Push', disabled: d.length < 2, on: A.push }) : null));
+    if (d.length) out.push(el('div', { className: 'viz-draft' }, el('span', { className: 'song' }, el('b', { textContent: 'Your unfinished path' }), el('span', { textContent: d.map(function (x) { return x.title; }).join(' → ') }), from === null ? null : el('span', { className: 'seen', textContent: from ? 'Others see you at ' + v.songs[from].title + ' until you push or clear it.' : 'Others can’t see it.' })), room.add ? el('button', { className: 'primary', textContent: 'Push', disabled: d.length < 2, on: A.push }) : null));
     if (!s && v.paths.length) out.push(el('p', { className: 'muted', textContent: 'Recent pushes' }), pathList(v.paths.slice(-4).reverse(), v), v.paths.length > 4 ? el('button', { className: 'text', textContent: 'See all ' + v.paths.length, on: function () { A.open('Pushes', [pathList(v.paths.slice(-300).reverse(), v, true), v.paths.length > 300 ? el('p', { textContent: 'Showing the latest 300.' }) : null]); } }) : null);
     return out.filter(Boolean);
   }
@@ -374,7 +412,6 @@
     init: function (app) { A = app; el = app.el; document.querySelectorAll('[data-online]').forEach(function (n) { n.hidden = !enabled; }); if (incoming) setTimeout(openInvite, 0); },
     on: on, view: view, save: save, snapshot: snapshot, push: push, websTab: websTab, drawViz: drawViz, vizPanel: vizPanel,
     draft: function () { return room.draft; }, setDraft: function (d) { room.draft = d; }, canAdd: function () { return !!room.add; }, short: function () { return 'Online'; },
-    // Only songs already in the web are announced, so an unfinished path stays private.
-    move: function (id) { if (!link) return; id = view().songs[id] ? id : ''; if (id === spot) return; spot = id; link.move(id); if (vizRef && !document.getElementById('vizView').hidden) drawPeople(); }
+    move: function (id) { if (!link) return; want = id; if (place() && vizRef && !document.getElementById('vizView').hidden) drawPeople(); }
   };
 })();

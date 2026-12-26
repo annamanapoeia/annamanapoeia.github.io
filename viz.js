@@ -159,7 +159,7 @@
     function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
     // tints: Map of step to color. list: [{ id, name, color, song }]. Null turns all of it off.
     function setLive(tints, list) {
-      tint = tints; edges.forEach(function (e) { e.tint = tint && tint.get(JSON.stringify([e.a.id, e.b.id])); }); if (big) gpu.paint();
+      if (tint !== tints) { tint = tints; edges.forEach(function (e) { e.tint = tint && tint.get(JSON.stringify([e.a.id, e.b.id])); }); if (big) gpu.paint(); }
       var old = new Map(people.map(function (p) { return [p.id, p]; })), now = performance.now();
       people = (list || []).map(function (p) {
         var was = old.get(p.id), o = { id: p.id, name: p.name, color: p.color, song: p.song, from: null, t0: 0 };
@@ -193,17 +193,27 @@
       }
       if (!still.matches && at > end + 3) plays.shift();
     }
+    // Up to three names are written at one song. A larger group is shown as one name and a count.
     function drawPeople(now) {
-      var here = new Map(); ctx.font = '600 12px "Hanken Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'middle';
-      people.forEach(function (p) {
-        var o = byId.get(p.song); if (!o || !o.s) return;
-        var k = here.get(o) || 0, from = p.from && byId.get(p.from), t = Math.min(1, (now - p.t0) / 900); here.set(o, k + 1);
-        var ang = -Math.PI / 2 + k * 2.4, r = size(o) + (o === selected ? 11 : 8), x = o.sx + Math.cos(ang) * r, y = o.sy + Math.sin(ang) * r;
-        if (from && from.s && t < 1) { t = ease(t); x = from.sx + (x - from.sx) * t; y = from.sy + (y - from.sy) * t; }
-        ctx.globalAlpha = 1; light(x, y, 4.5, p.color);
-        var w = ctx.measureText(p.name).width, tx = Math.max(6, Math.min(W - w - 18, x - w / 2 - 6)), ty = Math.max(12, y - 18 - k * 22);
-        ctx.fillStyle = rgba(col.background, 0.88); ctx.strokeStyle = p.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(tx, ty - 9, w + 12, 18); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = p.color; ctx.fillText(p.name, tx + 6, ty + 0.5);
+      var here = new Map(), tags = []; ctx.font = '600 12px "Hanken Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      people.forEach(function (p) { var o = byId.get(p.song); if (!o || !o.s) return; if (!here.has(o)) here.set(o, []); here.get(o).push(p); });
+      // Names at the chosen song come first, then this person's own, then the nearest. The rest are skipped when there's no room, but their lights stay.
+      var mine = people.length && byId.get(people[0].song), room = Math.max(4, W / 70);
+      Array.from(here.keys()).sort(function (a, b) { return (b === selected) - (a === selected) || (b === mine) - (a === mine) || a.d - b.d; }).forEach(function (o) {
+        var all = here.get(o), crowded = all.length > 3;
+        all.slice(0, 8).forEach(function (p, k) {
+          var from = p.from && byId.get(p.from), t = Math.min(1, (now - p.t0) / 900);
+          var ang = -Math.PI / 2 + k * (crowded ? TAU / Math.min(8, all.length) : 2.4), r = size(o) + (o === selected ? 11 : 8), x = o.sx + Math.cos(ang) * r, y = o.sy + Math.sin(ang) * r;
+          if (from && from.s && t < 1) { t = ease(t); x = from.sx + (x - from.sx) * t; y = from.sy + (y - from.sy) * t; }
+          ctx.globalAlpha = 1; light(x, y, 4.5, p.color); if (crowded && k) return;
+          var name = crowded ? p.name + ' +' + (all.length - 1) : p.name, w = ctx.measureText(name).width, tx = Math.max(6, Math.min(W - w - 18, x - w / 2 - 6)), ty = Math.max(12, y - 18 - k * 22);
+          var over = function (b) { return tx < b.x + b.w && b.x < tx + w + 12 && Math.abs(ty - b.y) < 19; };
+          tags.forEach(function (b) { if (b.o === o && over(b)) ty = b.y - 20; }); // Stacks names at the same song.
+          if (tags.length >= room || ty < 10 || tags.some(over)) return;
+          tags.push({ x: tx, y: ty, w: w + 12, o: o });
+          ctx.fillStyle = rgba(col.background, 0.88); ctx.strokeStyle = p.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(tx, ty - 9, w + 12, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = p.color; ctx.fillText(name, tx + 6, ty + 0.5);
+        });
       });
     }
     /* ---------- large webs: WebGL2 for the songs and steps, the plain canvas for titles and the chosen song ---------- */
@@ -331,6 +341,11 @@
       else follow = false;
       onSelect(o && o.id); wake();
     }
+    // Goes to a song even if it's already chosen and the view has moved away. False if the song isn't drawn.
+    function travel(id) {
+      if (!byId.has(id)) return false;
+      select(id); spin = false; vx = vy = 0; follow = true; goal = Math.min(whole(), REST * 4.2); wake(); return true;
+    }
     function pick(x, y) {
       var best = null, score = 26;
       nodes.forEach(function (o) { if (!o.s) return; var d = Math.hypot(o.sx - x, o.sy - y) - size(o) + (o.d / dist) * 2; if (d < score) { score = d; best = o; } });
@@ -379,7 +394,7 @@
     if (document.fonts) document.fonts.ready.then(wake);
 
     return {
-      setData: setData, setLive: setLive, play: play, select: select, zoom: zoom,
+      setData: setData, setLive: setLive, play: play, select: select, travel: travel, zoom: zoom,
       reset: function () { select(null); follow = true; goal = whole(); wake(); },
       start: function () { running = true; resize(); if (worker && settling && !last) worker.postMessage({ go: true }); wake(); },
       stop: function () { running = false; if (worker) worker.postMessage({ go: false }); pointers.clear(); if (frame) cancelAnimationFrame(frame); frame = 0; },

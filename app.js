@@ -586,7 +586,7 @@
   showUrl();
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { viewCache = null; state = load(); render(); } });
-  net.init({ logDialog: logDialog, el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl });
+  net.init({ logDialog: logDialog, el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl, explore: function (id) { var s = web().songs[id]; show('explore'); if (s) choose(s, 'clicked'); } });
   $('protocol').textContent = C.PROTOCOL;
   render(); save();
   if ('serviceWorker' in navigator && window.isSecureContext) try { navigator.serviceWorker.register('./sw.js').catch(function () {}); } catch (e) { /* unavailable in embedded previews */ }
