@@ -215,6 +215,7 @@
       });
     }, 550);
   }
+  $('searchBack').onclick = function () { closeSearch(true); };
   q.addEventListener('input', search);
   q.addEventListener('focus', function () { if (q.value.trim() && box.hidden) search(); });
   q.addEventListener('keydown', function (e) {

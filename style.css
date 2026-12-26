@@ -212,3 +212,6 @@ dialog{border-radius:16px}
 .notice{bottom:calc(var(--s4) + 20px + env(safe-area-inset-bottom))}
 @media(max-width:389px){.tabs{gap:.3125rem}.tabs button{padding-inline:2px}}
 @media(max-width:479px){.viz-song{flex-wrap:wrap;gap:var(--s2)}.viz-song .song{flex-basis:100%}}
+/* on phones, search fills the screen, so it gets a way back */
+#searchBack{display:none}
+@media(max-width:799px){.searching .search{display:flex;align-items:center;gap:var(--s2)}.searching #searchBack{display:block;flex:none;color:var(--accent);padding-right:var(--s2)}.searching #q{flex:1;min-width:0}}
