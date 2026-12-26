@@ -2,7 +2,7 @@
   'use strict';
   var SITE = window.SITE, C = window.Core, $ = function (id) { return document.getElementById(id); };
   // These keys keep the site's earlier names so webs already saved in a browser still load.
-  var KEY = 'hypnosphere:v1', OLD = 'songpath:v1', saveFailed = false, viewCache = null, state = load();
+  var KEY = 'hypnosphere:v1', OLD = 'songpath:v1', saveFailed = false, opening = false, viewCache = null, net = window.Online, state = load();
 
   /* ---------- storage: this browser only ---------- */
   function valid(s) { return s && Array.isArray(s.webs) && s.webs.length && s.webs.every(function (w) { return w.id && w.songs && Array.isArray(w.paths) && Array.isArray(w.draft); }); }
@@ -17,24 +17,49 @@
     // Someone who opened an earlier version but never used it gets the starter web too.
     var only = s.webs[0];
     if (!s.started && s.webs.length === 1 && only.name === 'My web' && !Object.keys(only.songs).length && !s.draft.length) return fresh();
-    s.started = true;
+    s.started = true; s.webs.forEach(C.dateSongs);
     return s;
   }
   function load() {
     var raw = null;
-    try { raw = localStorage.getItem(KEY) || localStorage.getItem(OLD); var s = JSON.parse(raw); if (valid(s)) return upgrade(s); } catch (e) { /* fall through */ }
+    try { raw = localStorage.getItem(KEY) || localStorage.getItem(OLD); var s = JSON.parse(raw); if (s && s.big) { openBig(); return fresh(true); } if (valid(s)) return upgrade(s); } catch (e) { /* fall through */ }
     // Never overwrite data we couldn't read without keeping a copy.
     if (raw) try { localStorage.setItem(KEY + ':unreadable', raw); } catch (e) { /* storage unavailable */ }
     return fresh();
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
+    if (opening) return; // Never save over webs that haven't been read yet.
+    var text = JSON.stringify(state);
+    try { localStorage.setItem(KEY, text); saveFailed = false; unsaved = null; }
+    catch (e) { saveBig(text); }
+  }
+  // Browsers cap that storage at about 5 MB. Larger collections go to IndexedDB, with a small marker left in the usual place.
+  var unsaved = null, writing = false;
+  function bigStore(mode, fn) {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open('orions-belt-webs', 1); r.onupgradeneeded = function () { r.result.createObjectStore('all'); }; r.onerror = function () { no(r.error); };
+      r.onsuccess = function () { var d = r.result, t = d.transaction('all', mode), q = fn(t.objectStore('all')); t.oncomplete = function () { d.close(); ok(q.result); }; t.onerror = t.onabort = function () { d.close(); no(t.error); }; };
+    });
+  }
+  async function saveBig(text) {
+    unsaved = text; if (writing) return; writing = true;
+    try { while (unsaved) { var t = unsaved; await bigStore('readwrite', function (s) { return s.put(t, 'webs'); }); if (unsaved === t) { localStorage.setItem(KEY, JSON.stringify({ big: Date.now() })); unsaved = null; saveFailed = false; } } }
     catch (e) { if (!saveFailed) { saveFailed = true; notice('This browser isn’t saving your webs. Export to keep them.'); } }
+    writing = false;
+  }
+  function openBig() {
+    opening = true;
+    bigStore('readonly', function (s) { return s.get('webs'); }).then(function (text) { var s = JSON.parse(text); if (!valid(s)) throw new Error(); state = upgrade(s); opening = false; viewCache = null; render(); })
+      .catch(function () { notice('Your saved webs couldn’t be opened. Reload the page before making changes, because changes won’t be saved.'); });
   }
   // Checked webs feed Explore. New paths are saved to just one of them.
   function checked() { return state.webs.filter(function (w) { return state.on.indexOf(w.id) >= 0; }); }
   function target() { var c = checked(); return c.find(function (w) { return w.id === state.current; }) || c[0] || null; }
-  function web() { if (!viewCache) viewCache = C.union(checked()); viewCache.draft = state.draft; return viewCache; }
+  // What Explore and Visualization show: the checked webs, or the shared web while online.
+  function sources() { return net.on() ? [net.view()] : checked(); }
+  function web() { if (!viewCache) viewCache = net.on() ? net.view() : C.union(checked()); viewCache.draft = draft(); return viewCache; }
+  function draft() { return net.on() ? net.draft() : state.draft; }
+  function setDraft(d) { if (net.on()) net.setDraft(d); else state.draft = d; }
 
   /* ---------- helpers ---------- */
   function el(tag, props) {
@@ -47,6 +72,10 @@
     return n;
   }
   function songEl(s, noAlbum) { return el('span', { className: 'song' }, el('b', { textContent: s.title }), el('span', { textContent: s.artist + (s.album && !noAlbum ? ' · ' + s.album : '') })); }
+  // Dates use the visitor's own language and time zone.
+  function stamp(t) { var d = new Date(t || NaN); return isNaN(d) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
+  function dated(s) { var x = web().songs[s.id], t = x && stamp(x.addedAt); return t ? el('time', { dateTime: x.addedAt, className: 'when', textContent: 'First pushed ' + t }) : null; }
+  function withDate(s) { var n = songEl(s), t = dated(s); if (t) n.append(t); return n; }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   var noticeTimer;
   function notice(text, action, fn) {
@@ -55,16 +84,19 @@
     if (action) n.append(el('button', { textContent: action, on: function () { n.hidden = true; fn(); } }));
     clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { n.hidden = true; }, action ? 9000 : 5000);
   }
-  function snapshot() { var s = JSON.stringify(state); return function () { state = JSON.parse(s); commit(); }; }
-  function commit() { viewCache = null; save(); render(); }
+  function snapshot() { var s = JSON.stringify(state), back = net.snapshot(); return function () { state = JSON.parse(s); back(); commit(); }; }
+  function commit() { viewCache = null; save(); net.save(); render(); }
+  // Someone else changed the shared web: redraw without losing this person's place.
+  function refresh() { viewCache = null; var top = $('branchScroll').scrollTop; render(); $('branchScroll').scrollTop = top; }
 
   /* ---------- two windows ---------- */
   function render() {
     if (!$('websView').hidden) renderWebs();
     if (!$('vizView').hidden) renderViz();
-    var w = web(), on = checked(), to = target(), d = w.draft, isNew = C.draftSteps(w), pin = d[d.length - 1];
+    var w = web(), live = net.on(), on = sources(), to = live ? net.canAdd() && on[0] : target(), d = w.draft, isNew = C.draftSteps(w), pin = d[d.length - 1];
     $('webName').textContent = on.length === 1 ? on[0].name : on.length ? on.length + ' webs' : 'No webs checked';
-    $('webCount').textContent = plural(Object.keys(w.songs).length, 'song');
+    $('webCount').textContent = live ? net.short() : plural(Object.keys(w.songs).length, 'song');
+    document.body.classList.toggle('online', live);
     $('pathEmpty').hidden = d.length > 0;
     $('clearBtn').disabled = !d.length; $('exportBtn').disabled = !w.paths.length;
     $('pathList').replaceChildren.apply($('pathList'), d.map(function (s, i) {
@@ -76,10 +108,10 @@
     $('pathScroll').scrollTop = 1e7;
     var n = isNew.filter(Boolean).length;
     $('pushBtn').disabled = d.length < 2 || !to;
-    $('pushHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? 'Check a web in Webs to save this path.' : n ? plural(n, 'new step') + (on.length > 1 ? ', saves to ' + to.name : '') : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
+    $('pushHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? (live ? 'You joined with a view link, so you can explore but not push.' : 'Check a web in Webs to save this path.') : n ? plural(n, 'new step') + (live || on.length > 1 ? ', saves to ' + to.name : '') : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
 
     $('pinned').hidden = !pin;
-    if (pin) $('pinned').replaceChildren(...[songEl(pin), lyricsBtn(pin)].filter(Boolean));
+    if (pin) $('pinned').replaceChildren(...[withDate(pin), lyricsBtn(pin)].filter(Boolean));
     var rows, list = $('branchList'), empty = $('branchEmpty'), label = $('branchLabel');
     empty.replaceChildren(); label.textContent = '';
     if (pin) {
@@ -87,22 +119,30 @@
       if (rows.length) label.textContent = 'Leads to ' + plural(rows.length, 'song');
       else empty.append('Nothing follows this song yet. Search to choose what comes next.');
     } else {
-      rows = Object.keys(w.songs).map(function (k) { return { song: w.songs[k], paths: [] }; }).sort(function (a, b) { return a.song.title.localeCompare(b.song.title); });
+      rows = Object.keys(w.songs).map(function (k) { return { song: w.songs[k], paths: [] }; }).sort(function (a, b) { return byTitle(a.song.title, b.song.title); });
       if (rows.length) label.textContent = on.length > 1 ? 'All songs in ' + on.length + ' webs' : 'All songs in this web';
       else if (!on.length) empty.append(el('p', { textContent: 'No webs are checked, so there’s nothing to explore.' }), el('button', { className: 'text', textContent: 'Choose webs', on: function () { show('webs'); } }));
-      else empty.append(el('p', { textContent: (on.length > 1 ? 'These webs are empty.' : 'This web is empty.') + ' Search for a song, add the next one, then push the path.' }), hasStarter() ? el('button', { className: 'text', textContent: 'Open the starter web', on: starter }) : '');
+      else empty.append(el('p', { textContent: (on.length > 1 ? 'These webs are empty.' : 'This web is empty.') + ' Search for a song, add the next one, then push the path.' }), hasStarter() && !live ? el('button', { className: 'text', textContent: 'Open the starter web', on: starter }) : '');
     }
+    // Long lists are shown a part at a time.
+    var place = (pin ? pin.id : '') + (live ? on[0].name : state.on.join()); if (place !== listed) { listed = place; rowsShown = PART; }
+    var rest = rows.length - rowsShown; rows = rows.slice(0, rowsShown);
     list.replaceChildren.apply(list, rows.map(function (r) {
       return el('li', {}, el('button', { className: 'row', on: function () { choose(r.song); } }, songEl(r.song), r.paths.length ? el('span', { className: 'via', textContent: r.paths.length > 2 ? r.paths.length + ' paths' : r.paths.join(', '), title: r.paths.join(', ') }) : null), lyricsBtn(r.song));
     }));
+    if (rest > 0) list.append(el('li', {}, el('button', { className: 'row more', textContent: 'Show more, ' + rest.toLocaleString() + ' left', on: function () { rowsShown += PART; refresh(); } })));
     $('branchScroll').scrollTop = 0;
+    if (live && !$('app').hidden) net.move(pin ? pin.id : '');
   }
+  var PART = 200, rowsShown = PART, listed = '', byTitle = new Intl.Collator().compare;
   function choose(s) {
     if (!C.append(web(), s)) notice('That song is already the last step.');
     closeSearch(true); commit();
   }
-  $('clearBtn').onclick = function () { var undo = snapshot(); state.draft = []; commit(); notice('Path cleared.', 'Undo', undo); };
-  $('pushBtn').onclick = function () {
+  $('clearBtn').onclick = function () { var undo = snapshot(); setDraft([]); commit(); notice('Path cleared.', 'Undo', undo); };
+  $('pushBtn').onclick = push;
+  function push() {
+    if (net.on()) return net.push();
     var to = target(); if (!to) return;
     var undo = snapshot(), r = C.pushTo(web(), to);
     if (r.status === 'short') return;
@@ -110,7 +150,7 @@
     commit();
     if (r.status === 'redundant') notice('Every step already exists, so nothing was saved.', 'Undo', undo);
     else { notice(r.path.name + ' saved to ' + to.name + '. ' + plural(r.stepsAdded, 'new step') + ', ' + plural(r.songsAdded, 'new song') + '.', 'Undo', undo); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
-  };
+  }
 
   /* ---------- MusicBrainz: at most one request a second ---------- */
   var nextSlot = 0, cache = new Map();
@@ -186,7 +226,7 @@
   function draw(local, remote, msg, retry) {
     active = -1; q.removeAttribute('aria-activedescendant'); box.replaceChildren();
     var add = function (s) { box.append(el('button', { className: 'opt', role: 'option', type: 'button', tabIndex: -1, 'aria-selected': 'false', on: function () { choose(s); } }, songEl(s))); };
-    if (local.length) { box.append(el('p', { className: 'label', textContent: 'In your webs' })); local.forEach(add); }
+    if (local.length) { box.append(el('p', { className: 'label', textContent: net.on() ? 'In this shared web' : 'In your webs' })); local.forEach(add); }
     box.append(el('p', { className: 'label', textContent: 'MusicBrainz' }));
     remote.forEach(add);
     if (msg) box.append(el('p', { className: 'state', textContent: msg }));
@@ -364,6 +404,7 @@
   }
   function renderWebs() {
     var body = $('websBody'), page = $('websView'), top = page.scrollTop, had = body.contains(document.activeElement) ? document.activeElement.id : '';
+    if (net.on()) { body.replaceChildren(el('h2', { textContent: 'Webs' }), ...net.websTab()); page.scrollTop = top; if (had && $(had)) $(had).focus({ preventScroll: true }); return; }
     var on = checked(), v = web(), to = target(), all = on.length === state.webs.length;
     var kids = [
       el('h2', { textContent: 'Webs' }),
@@ -394,6 +435,7 @@
     }
     kids.push(el('div', { className: 'btns' },
       el('button', { id: 'w-back', className: 'sec', textContent: 'Back up all webs', on: function () { exportDialog('Back up all webs', C.exportAll(state.webs), 'orions-belt-backup'); } })),
+    ...net.websTab(),
     el('h3', { textContent: 'Bundles' }),
     el('p', { className: 'muted', textContent: 'A bundle is one .zip file that holds several webs. Choose which webs go in or come out. You don’t need to zip or unzip anything.' }),
     el('div', { className: 'btns' },
@@ -402,17 +444,18 @@
     body.replaceChildren.apply(body, kids.filter(Boolean));
     page.scrollTop = top; if (had && $(had)) $(had).focus({ preventScroll: true });
   }
-  function webDialog(w) {
-    var unused = C.unusedSongs(w), back = function () { webDialog(w); };
+  function webDialog(w, upTo) {
+    upTo = upTo || PART; var unused = C.unusedSongs(w), back = function () { webDialog(w, upTo); };
     open(w.name, [
       el('div', { className: 'btns' }, el('button', { className: 'sec', textContent: 'Export', disabled: !w.paths.length, on: function () { exportDialog('Export ' + w.name, C.exportWeb(w), w.name, back); } }), el('button', { className: 'sec', textContent: 'Rename', on: function () { rename(w, back); } }), el('button', { className: 'sec danger', textContent: 'Delete web', on: function () {
         confirmBox('Delete ' + w.name + '?', 'This removes ' + plural(w.paths.length, 'path') + ' from this browser. Export it first if you might want it back.', 'Delete web', function () { state.webs = state.webs.filter(function (x) { return x !== w; }); state.on = state.on.filter(function (id) { return id !== w.id; }); if (!state.webs.length) { var f = fresh(true); state.webs = f.webs; state.on = f.on; state.current = f.current; } }, back, function () { dlg.close(); });
       } })),
-      w.paths.length ? el('ul', { className: 'items' }, ...w.paths.map(function (p) {
-        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: p.name }), el('span', { textContent: plural(p.songs.length, 'song') + ': ' + w.songs[p.songs[0]].title + ' → ' + w.songs[p.songs[p.songs.length - 1]].title })),
+      w.paths.length ? el('ul', { className: 'items' }, ...w.paths.slice(0, upTo).map(function (p) {
+        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: p.name }), el('span', { textContent: plural(p.songs.length, 'song') + ': ' + w.songs[p.songs[0]].title + ' → ' + w.songs[p.songs[p.songs.length - 1]].title }), stamp(p.createdAt) ? el('time', { className: 'when', dateTime: p.createdAt, textContent: 'Pushed ' + stamp(p.createdAt) }) : null),
           el('button', { className: 'text', textContent: 'Rename', 'aria-label': 'Rename ' + p.name, on: function () { rename(p, back); } }),
           el('button', { className: 'text danger', textContent: 'Delete', 'aria-label': 'Delete ' + p.name, on: function () { confirmBox('Delete ' + p.name + '?', 'Steps used only by this path will disappear. Its songs stay in the web.', 'Delete path', function () { w.paths.splice(w.paths.indexOf(p), 1); }, back, back); } }));
       })) : el('p', { textContent: 'No paths yet.' }),
+      w.paths.length > upTo ? el('button', { className: 'sec', textContent: 'Show more, ' + (w.paths.length - upTo).toLocaleString() + ' left', on: function () { var y = dlg.lastChild.scrollTop; webDialog(w, upTo + PART); dlg.lastChild.scrollTop = y; } }) : null,
       unused.length ? el('button', { className: 'sec', textContent: 'Remove ' + plural(unused.length, 'song') + ' not used in any path', on: function () { unused.forEach(function (id) { delete w.songs[id]; }); commit(); back(); } }) : null
     ]);
   }
@@ -435,26 +478,27 @@
     try { can = !!navigator.canShare && navigator.canShare({ files: [asFile('{}', 'web')] }); } catch (e) { can = false; }
     return [can ? el('button', { type: 'button', className: 'sec', textContent: 'Share', on: function () {
       var m = make(); navigator.share({ files: [asFile(JSON.stringify(m.data, null, 2), m.name)], title: m.name }).catch(function (e) { if (e.name !== 'AbortError') notice('Sharing isn’t available here. Save the file instead.'); });
-    } }) : null, el('button', { type: 'button', className: 'sec', textContent: 'Copy text', on: function () {
-      var text = JSON.stringify(make().data, null, 2), ok = function () { notice('Copied.'); };
+    } }) : null, el('button', { type: 'button', className: 'sec', textContent: 'Copy text', on: function () { copy(JSON.stringify(make().data, null, 2)); } })].filter(Boolean);
+  }
+  function copy(text) {
+      var ok = function () { notice('Copied.'); };
       var old = function () { var ta = el('textarea', { value: text, readOnly: true, className: 'sr' }); dlg.append(ta); ta.select(); var done = document.execCommand('copy'); ta.remove(); if (done) ok(); else notice('Copying isn’t available here. Save the file instead.'); };
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, old); else old();
-    } })].filter(Boolean);
   }
   // Explore exports what it shows: every checked web, as one web.
   $('exportBtn').onclick = function () {
-    var on = checked(), auto = on.length === 1 ? on[0].name : joinedName(on), f = field('Name', auto, 80);
+    var on = sources(), auto = on.length === 1 ? on[0].name : joinedName(on), f = field('Name', auto, 80);
     var name = function () { return f.input.value.trim() || auto; };
     var make = function () { var n = name(); return { data: C.exportWeb(C.combine(on, n)), name: n }; };
     open(on.length === 1 ? 'Export web' : 'Export ' + on.length + ' webs as one', [
       f.node,
-      state.draft.length ? el('p', { textContent: 'Your unfinished path isn’t included. Push it first to add it.' }) : null,
+      draft().length ? el('p', { textContent: 'Your unfinished path isn’t included. Push it first to add it.' }) : null,
       el('div', { className: 'btns' },
         el('button', { className: 'primary', textContent: 'Export to file', on: function () { var m = make(); dlg.close(); download(m.data, m.name); notice(m.name + ' exported to a file.'); } }),
         el('button', { className: 'primary', textContent: 'Export to new web', on: function () {
-          var undo = snapshot(), n = C.combine(on, unique(name())); state.webs.push(n); commit(); dlg.close(); notice(n.name + ' added to Webs, unchecked.', 'Undo', undo);
+          var undo = snapshot(), n = C.combine(on, unique(name())); state.webs.push(n); commit(); dlg.close(); notice(n.name + (net.on() ? ' saved with your own webs.' : ' added to Webs, unchecked.'), 'Undo', undo);
         } })),
-      el('p', { textContent: 'A new web is added to your Webs tab. What you’re exploring stays the same.' }),
+      el('p', { textContent: 'A new web is added to your ' + (net.on() ? 'own webs, which you’ll see when you go offline.' : 'Webs tab.') + ' What you’re exploring stays the same.' }),
       el('div', { className: 'btns' }, ...sendButtons(make))
     ]);
   };
@@ -468,29 +512,29 @@
   var viz = null, vizId = null;
   function renderViz() {
     if (!viz) {
-      viz = window.Viz.create($('vizCanvas'), function (id) { vizId = id; vizPanel(); });
+      viz = window.Viz.create($('vizCanvas'), function (id) { vizId = id; net.move(id || ''); vizPanel(); });
       $('vizIn').onclick = function () { viz.zoom(0.75); }; $('vizOut').onclick = function () { viz.zoom(1.33); }; $('vizReset').onclick = function () { viz.reset(); };
     }
     var g = C.graph(web()); $('vizStage').hidden = !g.nodes.length;
-    viz.setData(g); vizPanel();
+    viz.setData(g); net.drawViz(viz); vizPanel();
   }
   function vizPanel() {
     var w = web(), s = vizId && w.songs[vizId], p = $('vizPanel');
     if (!Object.keys(w.songs).length) {
-      var none = !checked().length;
+      var none = !sources().length;
       return p.replaceChildren(el('p', { className: 'muted', textContent: none ? 'No webs are checked, so there’s nothing to show.' : 'There are no songs here yet. Push a path in Explore to see it.' }), el('button', { className: 'sec', textContent: none ? 'Choose webs' : 'Open Explore', on: function () { show(none ? 'webs' : 'explore'); } }));
     }
-    if (!s) return p.replaceChildren(el('p', { className: 'muted', textContent: 'Drag to spin, pinch or scroll to zoom, and tap a song to travel to it.' }));
+    if (!s) return p.replaceChildren(el('p', { className: 'muted', textContent: 'Drag to spin, pinch or scroll to zoom, and tap a song to travel to it.' + (viz.info().total > viz.info().shown ? ' Showing the ' + viz.info().shown.toLocaleString() + ' most connected of ' + viz.info().total.toLocaleString() + ' songs.' : '') }), ...net.vizPanel(null));
     var next = C.branches(w, s.id);
-    p.replaceChildren(el('div', { className: 'viz-song' }, songEl(s), lyricsBtn(s, 'sec'), el('button', { className: 'primary', textContent: 'Add to path', on: function () {
+    p.replaceChildren(el('div', { className: 'viz-song' }, withDate(s), lyricsBtn(s, 'sec'), el('button', { className: 'primary', textContent: 'Add to path', on: function () {
       var undo = snapshot(); if (!C.append(web(), s)) return notice('That song is already the last step.');
       commit(); notice(s.title + ' added to your path.', 'Undo', undo);
     } })), el('p', { className: 'muted', textContent: next.length ? 'Leads to' : 'Nothing follows this song yet.' }),
-    next.length ? el('div', { className: 'viz-next' }, ...next.map(function (r) { return el('button', { className: 'sec', textContent: r.song.title, 'aria-label': r.song.title + ', ' + r.song.artist, on: function () { viz.select(r.song.id); } }); })) : '');
+    next.length ? el('div', { className: 'viz-next' }, ...next.map(function (r) { return el('button', { className: 'sec', textContent: r.song.title, 'aria-label': r.song.title + ', ' + r.song.artist, on: function () { viz.select(r.song.id); } }); })) : '', ...net.vizPanel(s));
   }
 
   /* ---------- tabs ---------- */
-  var TABS = { explore: 'app', webs: 'websView', viz: 'vizView', info: 'infoView', advanced: 'advancedView' }, names = Object.keys(TABS);
+  var TABS = { explore: 'app', webs: 'websView', viz: 'vizView', info: 'infoView' }, names = Object.keys(TABS);
   function show(name, focus) {
     closeSearch(true);
     names.forEach(function (n) { var on = n === name, t = $('tab-' + n); $(TABS[n]).hidden = !on; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
@@ -522,6 +566,7 @@
   showUrl();
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { viewCache = null; state = load(); render(); } });
+  net.init({ el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl });
   render(); save();
   if ('serviceWorker' in navigator && window.isSecureContext) try { navigator.serviceWorker.register('./sw.js').catch(function () {}); } catch (e) { /* unavailable in embedded previews */ }
 })();

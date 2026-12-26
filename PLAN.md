@@ -4,7 +4,7 @@ Orion's Belt is a site for making, exploring, and sharing webs of songs.
 
 ## Purpose
 
-Turn song associations into data quickly, connect them into webs, and share those webs, with everything stored on the user's device.
+Turn song associations into data quickly, connect them into webs, and share those webs, with everything stored on the user's device unless they choose to join a shared web.
 
 ## Rules
 
@@ -21,7 +21,7 @@ Turn song associations into data quickly, connect them into webs, and share thos
 
 ## Data
 
-A web contains `songs` (id, title, artist, album, MusicBrainz id) and `paths` (id, name, date, ordered song ids). Branches are worked out from the paths and never stored separately, so they can't drift apart.
+A web contains `songs` (id, title, artist, album, MusicBrainz id, time first pushed) and `paths` (id, name, time pushed, ordered song ids). Branches are worked out from the paths and never stored separately, so they can't drift apart.
 
 Each web exports to one JSON file. Uploaded webs stay separate. "Back up all webs" puts every web in one file. A bundle is a .zip with one JSON file per chosen web. The browser packs and unpacks it, and the user picks which webs to take out.
 
@@ -34,6 +34,17 @@ Push checks for new steps across every checked web, then saves to the one chosen
 ## Visualization
 
 A 3D view of the checked webs, using the same merged data as Explore. Each song is one node and each pushed step is one arrow. Spin, zoom, and tap to travel between songs. Selecting a song doesn't change the path; "Add to path" does.
+
+Webs over 600 songs are drawn by the graphics chip and arranged in the background. The view shows up to 50,000 songs.
+
+## Shared webs
+
+A shared web is a group space where the messages are paths. The site starts offline every time. Going online shows only the shared web in Explore and Visualization, and Push saves only there. A person's own webs never change. Visualization keeps its offline design until then.
+
+- **Joining:** by link. View links explore, adding links push. A first-time visitor who opens a link creates an identity (name and color, no account) and sees a short security explanation before anything connects.
+- **Rules:** the same as any web. Songs are unique, paths are whole and one way, and nothing is generated. Exact repeats show once.
+- **Removing:** only the person who pushed a path can remove it for everyone. Others can hide it on their own device.
+- **Network:** encrypted messages through public Nostr relays, chosen over direct connections so people in a web never get each other's IP addresses. There is no server to run.
 
 ## Starter web
 

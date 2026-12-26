@@ -1,7 +1,7 @@
 /* Reads and writes .zip files in the browser. No libraries. */
 (function (root) {
   'use strict';
-  var MAX_FILES = 1000, MAX_BYTES = 50e6; // Unpacked limits, so a damaged or hostile file can't fill memory.
+  var MAX_FILES = 1000, MAX_BYTES = 200e6; // Unpacked limits, so a damaged or hostile file can't fill memory.
   var TABLE = new Uint32Array(256).map(function (_, n) { for (var i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
   function crc(b) { var c = -1; for (var i = 0; i < b.length; i++) c = TABLE[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
   function isZip(b) { return b.length > 21 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 && b[3] === 4 || b[2] === 5 && b[3] === 6); }

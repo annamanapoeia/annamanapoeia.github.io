@@ -20,7 +20,7 @@ window.SITE = {
   tagline: 'Mapping the galaxy one star at a time.',
 
   // Link at the bottom right of every tab. Use null for no link.
-  profile: { label: '@djankhwalker', on: 'Facebook', url: 'https://www.facebook.com/share/1DrhA86UPF/' },
+  profile: null,
 
   // Link at the end of the Guide. Use null for no link.
   source: { label: 'View the source on GitHub', url: 'https://github.com/annamanapoeia/annamanapoeia.github.io' },
@@ -30,6 +30,14 @@ window.SITE = {
 
   // How many lines a lyric preview shows. Use 0 to turn lyrics off.
   lyricLines: 4,
+
+  // Shared webs. Relays are public Nostr servers that pass encrypted messages between people.
+  // They must start with wss://. Use [] for relays to turn shared webs off.
+  online: {
+    relays: ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.snort.social'],
+    // Colors people can choose: up to 8, as six-digit hex. Their order matters, so add new ones at the end.
+    people: { Cyan: '#5ef2ff', Pink: '#ff7ac8', Green: '#8dff9e', Yellow: '#ffd166', Orange: '#ff9b6a', Blue: '#9ab0ff', White: '#f4f4f6', Red: '#ff6b7d' }
+  },
 
   // Six-digit hex colors, used by the pages and the 3D view.
   colors: {
@@ -88,7 +96,6 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
     <button role="tab" id="tab-webs" aria-controls="websView" aria-selected="false" tabindex="-1">Webs</button>
     <button role="tab" id="tab-viz" aria-controls="vizView" aria-selected="false" tabindex="-1">Visualization</button>
     <button role="tab" id="tab-info" aria-controls="infoView" aria-selected="false" tabindex="-1">Guide</button>
-    <button role="tab" id="tab-advanced" aria-controls="advancedView" aria-selected="false" tabindex="-1">Advanced</button>
   </nav>
   <button id="webBtn" class="web-btn"><span id="webName"></span><span class="muted" id="webCount"></span></button>
 </header>
@@ -114,6 +121,7 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
 </div>
 <div id="websView" class="page" role="tabpanel" aria-labelledby="tab-webs" tabindex="0" hidden><div class="page-in" id="websBody"></div></div>
 <div id="vizView" class="viz" role="tabpanel" aria-labelledby="tab-viz" hidden>
+  <div class="viz-live" id="vizLive" hidden></div>
   <div class="stage" id="vizStage">
     <canvas id="vizCanvas" tabindex="0" role="application" aria-label="3D web of songs. Arrow keys spin, plus and minus zoom, Enter chooses the song nearest the center."></canvas>
     <div class="viz-ctl"><button class="sec" id="vizIn" aria-label="Zoom in">+</button><button class="sec" id="vizOut" aria-label="Zoom out">−</button><button class="sec" id="vizReset">Reset</button></div>
@@ -139,18 +147,41 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
     <li><strong>Paths can cross.</strong> When paths share a song, it leads to the next step from each of them.</li>
   </ul>
 
-  <h3>Combine and share webs</h3>
+  <p>Each path shows when it was pushed, and each song shows when it was first pushed.</p>
+
+  <h3>Combine webs and send files</h3>
   <p>When you check several webs, the songs they share join their paths together in Explore and Visualization. Push still saves to only one of them, which you choose in the Webs tab.</p>
-  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, and paths, and the dates they were saved and exported. To open one someone sent you, use Upload webs. To send several webs without combining them, export a bundle in the Webs tab.</p>
+  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, and paths, and the dates they were pushed and exported. To open one someone sent you, use Upload webs. To send several webs without combining them, export a bundle in the Webs tab.</p>
+
+  <div data-online>
+  <h3>Shared webs</h3>
+  <p>A shared web works like a group chat, with paths as the messages. Start one in the Webs tab and send someone a link. A view link lets them explore. An adding link also lets them push. The first time you open someone’s link, you choose a name and color. There’s no account.</p>
+  <p>While you’re online, Explore and Visualization show only the shared web, and Push saves only there. Visualization shows who’s here, which song each person is on, and new paths as they’re pushed. Your own webs come back when you go offline. Shared webs you’ve joined stay listed in the Webs tab, so you can go back online in them any time.</p>
+  <p>You can remove a path you pushed, for everyone. You can hide other people’s paths on your own device. If you lose your connection, your pushes wait and are sent when it returns.</p>
+  </div>
 
   <h3>Where your data lives</h3>
-  <p>Your webs are saved only in this browser, on this device. The site never uploads them. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs.</p>
-  <p>Song searches go to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>.<span data-lyrics> When you select Lyrics, that song’s title and artist go to <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, along with this site’s name and address. Anyone can add lyrics there, so some are missing or have mistakes. Lyrics aren’t saved or exported.</span> Everything else works offline after your first visit.</p>
+  <p>Your own webs are saved only in this browser, on this device. The site never uploads them<span data-online>, unless you choose to begin a shared web with a copy of one</span>. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs.</p>
+  <p data-online>Shared webs are kept on your device and on public relays, which are servers that pass messages along. Relays can delete old messages, but each person’s device keeps a copy and sends back what’s missing. “Back up all webs” doesn’t include shared webs. To keep your own copy, use Export web in Explore while online.</p>
+
+  <h3>Security and network details</h3>
+  <p>Song searches go to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>.<span data-lyrics> When you select Lyrics, that song’s title and artist go to <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, along with this site’s name and address. Anyone can add lyrics there, so some are missing or have mistakes. Lyrics aren’t saved or exported.</span> Both services can see your IP address, as any website can. Everything else outside shared webs works offline after your first visit.</p>
+  <div data-online>
+  <p>The site always starts offline. It connects to relays only when you go online in a shared web, and disconnects when you go offline or close the page.</p>
+  <ul>
+    <li><strong>What others in the web see:</strong> your name, color, current song, and the paths you push. They don’t get your IP address, and joining doesn’t connect them to your device or home network. An unfinished path stays private until you push it.</li>
+    <li><strong>What relays see:</strong> your IP address, when you’re active, and which shared web’s public ID you’re using. Songs, names, and paths are encrypted, so relays can’t read them. A VPN hides your IP address from relays.</li>
+    <li><strong>Links are keys.</strong> Anyone who gets a link can use it or pass it on, and it can’t be taken back. Someone with an adding link could also fill the web with junk or ask relays to delete messages. To shut someone out, start a new shared web and invite everyone else.</li>
+    <li><strong>Removing isn’t erasing.</strong> A removed path disappears for everyone, but someone may already have copied or exported it.</li>
+    <li><strong>Your identity is a secret key in this browser.</strong> Every push is signed with it, so nobody can push in your name. Your backup code contains the key, so keep it private, like a password. Without the code, clearing site data means you can’t remove your earlier pushes.</li>
+    <li><strong>Names aren’t verified.</strong> Anyone can choose any name, so invite people somewhere you already know them.</li>
+  </ul>
+  <p>The technical version: relays are public <a href="https://github.com/nostr-protocol/nips/blob/master/01.md" target="_blank" rel="noopener">Nostr</a> servers reached over encrypted WebSockets. Messages are encrypted with AES-256-GCM and signed with Schnorr signatures, using keys made on your device. The web’s reading key is in the part of the link after #, which browsers don’t send to websites, and the site takes it out of the address bar when the link opens. This code hasn’t had an outside security review, so don’t use shared webs for sensitive information.</p>
+  </div>
 
   <h3>Open source</h3>
   <p>The code for <span data-name></span> is free to use, change, and share under the MIT License. <a id="source" target="_blank" rel="noopener" hidden></a></p>
 </article></div>
-<div id="advancedView" class="page" role="tabpanel" aria-labelledby="tab-advanced" tabindex="0" hidden></div>
 </main>
 <footer class="strip"><p class="site-url" id="siteUrl"></p><a class="profile" id="profile" target="_blank" rel="noopener" hidden></a></footer>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
@@ -160,6 +191,8 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
 <script defer src="./core.js"></script>
 <script defer src="./zip.js"></script>
 <script defer src="./viz.js"></script>
+<script defer src="./net.js"></script>
+<script defer src="./online.js"></script>
 <script defer src="./app.js"></script>
 </body>
 </html>

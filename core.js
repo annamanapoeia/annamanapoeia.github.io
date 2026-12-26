@@ -25,7 +25,13 @@
       .replace(/&/g, ' and ').replace(/['’‘`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     return n || String(s).trim().toLowerCase();
   }
-  function songKey(s) { return norm(cleanTitle(s.title)) + '|' + norm(cleanArtist(s.artist)).replace(/^the /, ''); }
+  // Remembers recent answers, because large webs ask for the same songs many times.
+  var keys = new Map();
+  function songKey(s) {
+    var raw = s.title + '\n' + s.artist, k = keys.get(raw);
+    if (k === undefined) { k = norm(cleanTitle(s.title)) + '|' + norm(cleanArtist(s.artist)).replace(/^the /, ''); if (keys.size > 300000) keys.clear(); keys.set(raw, k); }
+    return k;
+  }
 
   function newWeb(name) { return { id: uid('w'), name: name || 'My web', songs: {}, paths: [], nextPath: 1, draft: [] }; }
   function findSong(web, s) {
@@ -76,15 +82,15 @@
     var draft = view.draft, fresh = draftSteps(view).filter(Boolean).length;
     view.draft = [];
     if (!fresh) return { status: 'redundant' };
-    var ids = new Map(), added = new Set();
+    var ids = new Map(), added = new Set(), now = new Date().toISOString();
     Object.keys(target.songs).forEach(function (id) { ids.set(songKey(target.songs[id]), id); });
     var songs = draft.map(function (s) {
       var k = songKey(s);
       if (!view.songs[s.id]) added.add(k);
-      if (!ids.has(k)) { var n = Object.assign({}, s, { id: uid('s') }); target.songs[n.id] = n; ids.set(k, n.id); }
+      if (!ids.has(k)) { var n = Object.assign({}, s, { id: uid('s'), addedAt: now }); target.songs[n.id] = n; ids.set(k, n.id); }
       return ids.get(k);
     });
-    var path = { id: uid('p'), name: 'Path ' + target.nextPath++, createdAt: new Date().toISOString(), songs: songs };
+    var path = { id: uid('p'), name: 'Path ' + target.nextPath++, createdAt: now, songs: songs };
     target.paths.push(path);
     return { status: 'saved', path: path, songsAdded: added.size, stepsAdded: fresh };
   }
@@ -93,6 +99,15 @@
     return { nodes: Object.keys(web.songs).map(function (id) { return web.songs[id]; }), edges: Array.from(stepSet(web)).map(function (s) { return JSON.parse(s); }) };
   }
   function push(web) { return pushTo(web, web); }
+  // Every song has the time it was first pushed. Webs from before that was recorded use their oldest path with the song in it.
+  function dateSongs(web) {
+    var first = {};
+    web.paths.forEach(function (p) { if (p.createdAt) p.songs.forEach(function (id) { first[id] = earlier(first[id], p.createdAt); }); });
+    Object.keys(web.songs).forEach(function (id) { var s = web.songs[id]; if (!s.addedAt && first[id]) s.addedAt = first[id]; });
+    return web;
+  }
+  function earlier(a, b) { return !a ? b || '' : !b ? a : Date.parse(b) < Date.parse(a) ? b : a; }
+  function date(v) { var t = typeof v === 'string' && v.length < 41 ? Date.parse(v) : NaN; return isNaN(t) ? '' : new Date(t).toISOString(); }
   // The web new visitors start with: one path through the songs in the site settings.
   function starterWeb(songs) {
     var w = newWeb('Starter web');
@@ -121,19 +136,19 @@
       if (!s || !str(s.title).trim() || !str(s.artist).trim() || (typeof s.id !== 'string')) throw new Error('A song in this file is missing its title or artist.');
       var k = songKey(s);
       if (!keys.has(k)) {
-        var n = { id: uid('s'), title: str(s.title), artist: str(s.artist), album: str(s.album), mbid: str(s.mbid, 40) };
+        var n = { id: uid('s'), title: str(s.title), artist: str(s.artist), album: str(s.album), mbid: str(s.mbid, 40), addedAt: date(s.addedAt) };
         web.songs[n.id] = n; keys.set(k, n.id);
-      }
+      } else { var o = web.songs[keys.get(k)]; o.addedAt = earlier(o.addedAt, date(s.addedAt)); }
       ids.set(s.id, keys.get(k));
     });
     d.paths.forEach(function (p, i) {
       if (!p || !Array.isArray(p.songs) || p.songs.length < 2) throw new Error('A path in this file is incomplete.');
       var songs = p.songs.map(function (id) { if (!ids.has(id)) throw new Error('A path in this file uses a song that isn’t included.'); return ids.get(id); });
-      web.paths.push({ id: uid('p'), name: str(p.name, 80) || 'Path ' + (i + 1), createdAt: str(p.createdAt, 40), songs: songs });
+      web.paths.push({ id: uid('p'), name: str(p.name, 80) || 'Path ' + (i + 1), createdAt: date(p.createdAt), songs: songs });
       var m = /^Path (\d+)$/.exec(web.paths[i].name);
       web.nextPath = Math.max(web.nextPath, i + 2, m ? +m[1] + 1 : 0);
     });
-    return web;
+    return dateSongs(web);
   }
   function importText(text) {
     var d;
@@ -153,6 +168,7 @@
         if (!hit) hit = songs[k] = Object.assign({}, s, { id: k });
         if (!hit.album) hit.album = s.album;
         if (!hit.mbid) hit.mbid = s.mbid;
+        hit.addedAt = earlier(hit.addedAt, s.addedAt);
         (homes[k] = homes[k] || new Set()).add(wi);
         ids[id] = k;
       });
@@ -185,6 +201,28 @@
     var sig = function (w) { return JSON.stringify([w.name, Object.keys(w.songs).map(function (id) { return songKey(w.songs[id]); }).sort(), w.paths.map(function (p) { return [p.name, p.songs.map(function (id) { return songKey(w.songs[id]); })]; })]); };
     return Object.keys(a.songs).length === Object.keys(b.songs).length && a.paths.length === b.paths.length && sig(a) === sig(b);
   }
+
+  // One view of a shared web, built from its messages (see net.js). Every path keeps who pushed it.
+  // Only the person who pushed a path can remove it for everyone. "hidden" is this device's own list.
+  function roomWeb(messages, name, hidden) {
+    var out = { id: 'shared', name: name, keyed: true, songs: {}, paths: [], draft: [], nextPath: 1 };
+    var gone = new Set(), hide = new Set(hidden || []), who = new Map(), seen = new Set(), counts = new Map();
+    messages = messages.slice().sort(function (a, b) { return a.at - b.at || (a.id < b.id ? -1 : 1); });
+    messages.forEach(function (m) { who.set(m.by, { name: m.name, color: m.color }); if (m.type === 'remove') m.ids.forEach(function (i) { gone.add(m.by + i); }); });
+    messages.forEach(function (m) {
+      if (m.type === 'push') m.paths.forEach(function (p, i) {
+        var id = m.id + ':' + i, n = (counts.get(m.by) || 0) + 1, keys = p.map(songKey), sig = JSON.stringify(keys);
+        counts.set(m.by, n);
+        if (gone.has(m.by + id) || hide.has(id) || seen.has(sig)) return;
+        seen.add(sig);
+        p.forEach(function (s, j) { var k = keys[j], hit = out.songs[k] = out.songs[k] || { id: k, title: s.title, artist: s.artist, album: '', mbid: '', addedAt: when(m.at) }; hit.album = hit.album || s.album; hit.mbid = hit.mbid || s.mbid; });
+        out.paths.push({ id: id, name: who.get(m.by).name + ', path ' + n, by: m.by, who: who.get(m.by).name, color: who.get(m.by).color, createdAt: when(m.at), songs: keys });
+      });
+    });
+    out.nextPath = out.paths.length + 1;
+    return out;
+  }
+  function when(t) { var d = new Date(t); return isNaN(d) ? '' : d.toISOString(); }
 
   // order: 'title' = "Title - Artist", 'artist' = "Artist - Title"
   function parsePlaylist(text, order, web) {
@@ -284,6 +322,6 @@
     return same.some(function (x) { return x.r.instrumental; }) ? { instrumental: true } : null;
   }
 
-  var api = { artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  var api = { dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

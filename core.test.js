@@ -51,6 +51,7 @@ new Function('window','document',html.split('<script>')[1].split('</script>')[0]
 A.equal(m.name,title,'manifest.webmanifest: name should match <title>');A.equal(m.background_color,s.colors.background,'manifest.webmanifest: background_color should match the settings');
 Object.entries(s.colors).forEach(([k,v])=>A.match(v,/^#[0-9a-f]{6}$/i,k+' should be a six-digit hex color'));
 A.ok(s.lyricLines===undefined||Number.isInteger(s.lyricLines)&&s.lyricLines>=0,'lyricLines should be a whole number, 0 or more');
+(s.online&&s.online.relays||[]).forEach(u=>A.match(u,/^wss:\/\/[^\s]+$/,'Relays should start with wss://'));Object.values(s.online&&s.online.people||{}).forEach(v=>A.match(v,/^#[0-9a-f]{6}$/i,'online.people should be six-digit hex colors'));A.ok(Object.keys(s.online&&s.online.people||{}).length<9,'online.people can have up to 8 colors');
 s.songs.forEach(x=>A.ok(x[0]&&x[1],'Every starter song needs a title and an artist'));
 if(s.songs.length){const w=C.starterWeb(s.songs);A.equal(w.paths.length,1);A.equal(w.paths[0].songs.length,s.songs.length,'The same song is listed twice in a row');}console.log('settings ok');}
 {const R=(trackName,artistName,plainLyrics,x)=>({trackName,artistName,plainLyrics,...x}),s=(title,artist)=>({title,artist}),p=(r,a,b)=>C.pickLyrics(r,s(a,b),2);
@@ -62,3 +63,11 @@ A.deepEqual(p([R('Song','A',null,{instrumental:true})],'Song','A'),{instrumental
 (async()=>{const Z=require('./zip.js'),b=async x=>new Uint8Array(await x.arrayBuffer()),f=[{name:'a.json',text:'{"x":"é★"}'},{name:'b.json',text:''}];
 const z=await b(Z.make(f));A.ok(Z.isZip(z));A.deepEqual(await Z.read(z),f);A.deepEqual(await Z.read(await b(Z.make([]))),[]);
 const bad=z.slice();bad[38]^=1;await A.rejects(Z.read(bad),/damaged/);await A.rejects(Z.read(z.slice(0,-30)),/damaged/);console.log('bundles ok');})().catch(e=>{console.error(e);process.exit(1)});
+
+{const w=C.newWeb('T'),a=S('One'),b=S('Two');C.append(w,a);C.append(w,b);C.push(w);const f=(w,t)=>C.findSong(w,S(t)),iso=/^\d{4}-\d\d-\d\dT/;A.match(f(w,'One').addedAt,iso);A.match(w.paths[0].createdAt,iso);
+f(w,'One').addedAt='2020-01-02T00:00:00.000Z';C.append(w,a);C.append(w,S('Three'));C.push(w);A.equal(f(w,'One').addedAt,'2020-01-02T00:00:00.000Z','The first push time never changes');
+const back=C.importText(JSON.stringify(C.exportWeb(w)))[0];A.equal(f(back,'One').addedAt,'2020-01-02T00:00:00.000Z');
+const old=JSON.parse(JSON.stringify(C.exportWeb(w)));old.songs.forEach(s=>delete s.addedAt);old.paths[0].createdAt='2021-05-05T00:00:00.000Z';A.equal(f(C.importText(JSON.stringify(old))[0],'One').addedAt,'2021-05-05T00:00:00.000Z');old.songs[0].addedAt='<b>';C.importText(JSON.stringify(old));
+A.equal(C.findSong(C.union([C.importText(JSON.stringify(old))[0],w]),S('One')).addedAt,'2020-01-02T00:00:00.000Z');console.log('dates ok');}
+{const m=(id,by,at,x)=>({id,by,at,name:by,color:0,...x}),p=l=>l.map(t=>S(t)),w=C.roomWeb([m('b','Ben',2e12,{type:'push',paths:[p(['A','B']),p(['B','C'])]}),m('a','Ana',1e12,{type:'push',paths:[p(['A','B'])]}),m('c','Ana',3e12,{type:'remove',ids:['b:1','a:0']})],'R',[]);
+A.equal(w.paths.map(x=>x.id).join(),'b:0,b:1','Only your own paths can be removed');A.equal(w.paths[0].who,'Ben');A.equal(C.roomWeb([m('a','Ana',1e12,{type:'push',paths:[p(['A','B'])]})],'R',['a:0']).paths.length,0);console.log('shared webs ok');}
