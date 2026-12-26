@@ -188,6 +188,7 @@ dialog{border-radius:16px}
 .viz-song b{font-size:var(--lg);font-weight:600;color:var(--highlight);text-shadow:var(--ntext)}
 .viz-song .primary,.viz-song .sec{flex:none}
 .viz-next{display:flex;flex-wrap:wrap;gap:var(--s2);max-width:100%}
+.viz-next .text{color:var(--accent)}
 .viz-next .sec{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prose .trail{list-style:none;padding:0;gap:0}
 .trail li{position:relative;padding:var(--s1) 0 var(--s1) 1.75rem}

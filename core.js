@@ -79,6 +79,11 @@
     });
     return Array.from(map.values());
   }
+  // Songs that directly lead to songId.
+  function leadsIn(web, songId) {
+    var ids = new Set(); web.paths.forEach(function (p) { for (var i = 1; i < p.songs.length; i++) if (p.songs[i] === songId) ids.add(p.songs[i - 1]); });
+    return Array.from(ids, function (id) { return web.songs[id]; });
+  }
   // A web's log has one entry for each push of a searched song, including repeats, and of each song a branch started from:
   // { song, after: the song before it in the path or '', step: its place in the path from 1, how: 'searched' or 'branch', at: when }
   // Other songs reached by exploring, pasted in a playlist, or in the starter web aren't logged.
@@ -366,6 +371,6 @@
     return same.some(function (x) { return x.r.instrumental; }) ? { instrumental: true } : null;
   }
 
-  var api = { PROTOCOL: PROTOCOL, logMarks: logMarks, branchStart: branchStart, logCounts: logCounts, dropSongs: dropSongs, dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  var api = { PROTOCOL: PROTOCOL, logMarks: logMarks, branchStart: branchStart, leadsIn: leadsIn, logCounts: logCounts, dropSongs: dropSongs, dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

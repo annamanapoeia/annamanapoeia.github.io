@@ -545,12 +545,27 @@
       return p.replaceChildren(el('p', { className: 'muted', textContent: none ? 'No webs are checked, so there’s nothing to show.' : 'There are no songs here yet. Push a path in Explore to see it.' }), el('button', { className: 'sec', textContent: none ? 'Choose webs' : 'Open Explore', on: function () { show(none ? 'webs' : 'explore'); } }));
     }
     if (!s) return p.replaceChildren(el('p', { className: 'muted', textContent: 'Drag to spin, pinch or scroll to zoom, and tap a song to travel to it.' + (viz.info().total > viz.info().shown ? ' Showing the ' + viz.info().shown.toLocaleString() + ' most connected of ' + viz.info().total.toLocaleString() + ' songs.' : '') }), ...net.vizPanel(null));
-    var next = C.branches(w, s.id);
-    p.replaceChildren(el('div', { className: 'viz-song' }, withDate(s), lyricsBtn(s, 'sec'), el('button', { className: 'primary', textContent: 'Add to path', on: function () {
+    var next = C.branches(w, s.id).map(function (r) { return r.song; }), before = C.leadsIn(w, s.id), last = w.draft[w.draft.length - 1], here = last && last.id === s.id;
+    if (jumpsOf !== s.id) { jumpsOf = s.id; jumps = { next: JUMPS, before: JUMPS }; }
+    p.replaceChildren(el('div', { className: 'viz-song' }, withDate(s), lyricsBtn(s, 'sec'), here ? el('button', { className: 'primary', textContent: 'Open in Explore', on: function () { show('explore'); } }) : el('button', { className: 'primary', textContent: 'Add to path', on: function () {
       var undo = snapshot(); if (!C.append(web(), s, 'clicked')) return notice('That song is already the last step.');
       commit(); notice(s.title + ' added to your path.', 'Undo', undo);
-    } })), el('p', { className: 'muted', textContent: next.length ? 'Leads to' : 'Nothing follows this song yet.' }),
-    next.length ? el('div', { className: 'viz-next' }, ...next.map(function (r) { return el('button', { className: 'sec', textContent: r.song.title, 'aria-label': r.song.title + ', ' + r.song.artist, on: function () { viz.select(r.song.id); } }); })) : '', ...net.vizPanel(s));
+    } })), here && w.draft.length === 1 ? el('p', { className: 'muted', textContent: 'Your next branch starts here.' }) : '',
+    ...jumpList(next.length ? 'Leads to' : 'Nothing follows this song yet.', next, 'next'), ...(before.length ? jumpList('Comes from', before, 'before') : []), ...net.vizPanel(s));
+  }
+  // Every song one step away, in either direction. A long list opens a part at a time.
+  var JUMPS = 30, jumpsOf = null, jumps = null;
+  function jumpList(label, songs, side) {
+    var rest = songs.length - jumps[side];
+    return [el('p', { className: 'muted', textContent: label + (songs.length > 1 ? ' (' + songs.length.toLocaleString() + ')' : '') }), songs.length ? el('div', { className: 'viz-next', role: 'group', 'aria-label': label }, ...songs.slice(0, jumps[side]).map(function (s) {
+      return el('button', { className: 'sec', textContent: s.title, 'aria-label': 'Jump to ' + s.title + ', ' + s.artist, on: function () { jump(s); } });
+    }), rest > 0 ? el('button', { className: 'text', textContent: 'Show more, ' + rest.toLocaleString() + ' left', on: function () { var top = $('vizPanel').scrollTop; jumps[side] += 200; vizPanel(); $('vizPanel').scrollTop = top; } }) : '') : ''];
+  }
+  // Starts a new branch at the song, for Explore, and takes the map there. Nothing is saved until Push.
+  function jump(s) {
+    var undo = snapshot(), had = draft().length > 1; setDraft([]); C.append(web(), s, 'clicked'); commit(); $('vizPanel').scrollTop = 0;
+    if (!viz.travel(s.id)) notice(s.title + ' isn’t drawn, because this web is too large to show whole. Your next branch starts there.', 'Open in Explore', function () { show('explore'); });
+    else if (had) notice('New branch from ' + s.title + '. Your unfinished path was cleared.', 'Undo', undo);
   }
 
   /* ---------- tabs ---------- */

@@ -40,6 +40,8 @@ A 3D view of the checked webs, using the same merged data as Explore. Each song 
 
 Webs over 600 songs are drawn by the graphics chip and arranged in the background. The view shows up to 50,000 songs.
 
+Choosing a star lists every song one step before or after it as a jump. A jump moves the map there and makes that star the start of a new branch in Explore. It isn't a step, so jumping backward doesn't break the one-way rule.
+
 ## Shared webs
 
 A shared web is a group space where the messages are paths. The site starts offline every time. Going online shows only the shared web in Explore and Visualization, and Push saves only there. A person's own webs never change. Visualization keeps its offline design until then.

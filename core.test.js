@@ -97,3 +97,5 @@ A.equal(C.PROTOCOL,'ob-hypnosphere 1.0');A.equal(C.exportWeb(C.newWeb('P')).prot
 {const w=C.newWeb('b'),S=(t,h)=>C.append(w,{title:t,artist:'x'},h);['A','B','C'].forEach(t=>S(t));C.push(w);const id=t=>Object.values(w.songs).find(s=>s.title===t).id;
 S('A');S('B');A.equal(C.branchStart(w),null);S('New');A.equal(C.branchStart(w),id('B'));S('C');S('Newer');A.equal(C.branchStart(w),id('B'));
 w.draft=[];S('New');A.equal(C.branchStart(w),null);S('A');A.equal(C.branchStart(w),'');console.log('branch start ok');}
+{const w=C.newWeb('j');[['A','C'],['B','C'],['C','D']].forEach(p=>{p.forEach(t=>C.append(w,{title:t,artist:'x'}));C.push(w)});const c=C.findSong(w,{title:'C',artist:'x'}).id;
+A.equal(C.leadsIn(w,c).map(s=>s.title).sort().join(''),'AB');console.log('jumps ok');}
