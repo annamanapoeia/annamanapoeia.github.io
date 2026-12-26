@@ -68,14 +68,18 @@
       if (k === 'on') n.addEventListener('click', props.on);
       else if (k in n && k !== 'role') n[k] = props[k]; else n.setAttribute(k, props[k]);
     });
-    kids.forEach(function (c) { if (c != null) n.append(c); });
+    kids.forEach(function (c) { if (c != null && c !== false) n.append(c); });
     return n;
   }
   function songEl(s, noAlbum) { return el('span', { className: 'song' }, el('b', { textContent: s.title }), el('span', { textContent: s.artist + (s.album && !noAlbum ? ' · ' + s.album : '') })); }
   // Dates use the visitor's own language and time zone.
   function stamp(t) { var d = new Date(t || NaN); return isNaN(d) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); }
   function dated(s) { var x = web().songs[s.id], t = x && stamp(x.addedAt); return t ? el('time', { dateTime: x.addedAt, className: 'when', textContent: 'First pushed ' + t }) : null; }
-  function withDate(s) { var n = songEl(s), t = dated(s); if (t) n.append(t); return n; }
+  function withDate(s) {
+    var n = songEl(s), t = dated(s), w = web(), c = (w.counts = w.counts || C.logCounts(w)).get(s.id);
+    if (t) n.append(t); if (c) n.append(el('span', { className: 'when', textContent: 'Logged pushes: ' + c }));
+    return n;
+  }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   var noticeTimer;
   function notice(text, action, fn) {
@@ -106,9 +110,9 @@
       return el('li', {}, songEl(s, true), side);
     }));
     $('pathScroll').scrollTop = 1e7;
-    var n = isNew.filter(Boolean).length;
+    var n = isNew.filter(Boolean).length, found = C.logMarks(w).filter(Boolean).length;
     $('pushBtn').disabled = d.length < 2 || !to;
-    $('pushHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? (live ? 'You joined with a view link, so you can explore but not push.' : 'Check a web in Webs to save this path.') : n ? plural(n, 'new step') + (live || on.length > 1 ? ', saves to ' + to.name : '') : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
+    $('pushHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? (live ? 'You joined with a view link, so you can explore but not push.' : 'Check a web in Webs to save this path.') : n ? plural(n, 'new step') + (live || on.length > 1 ? ', saves to ' + to.name : '') : found ? 'No new steps. Push will log ' + plural(found, 'song') + '.' : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
 
     $('pinned').hidden = !pin;
     if (pin) $('pinned').replaceChildren(...[withDate(pin), lyricsBtn(pin)].filter(Boolean));
@@ -135,8 +139,8 @@
     if (live && !$('app').hidden) net.move(pin ? pin.id : '');
   }
   var PART = 200, rowsShown = PART, listed = '', byTitle = new Intl.Collator().compare;
-  function choose(s) {
-    if (!C.append(web(), s)) notice('That song is already the last step.');
+  function choose(s, how) {
+    if (!C.append(web(), s, how || 'clicked')) notice('That song is already the last step.');
     closeSearch(true); commit();
   }
   $('clearBtn').onclick = function () { var undo = snapshot(); setDraft([]); commit(); notice('Path cleared.', 'Undo', undo); };
@@ -149,7 +153,8 @@
     state.draft = [];
     commit();
     if (r.status === 'redundant') notice('Every step already exists, so nothing was saved.', 'Undo', undo);
-    else { notice(r.path.name + ' saved to ' + to.name + '. ' + plural(r.stepsAdded, 'new step') + ', ' + plural(r.songsAdded, 'new song') + '.', 'Undo', undo); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
+    else if (r.status === 'logged') notice('No new steps, so no path was added. ' + plural(r.logged, 'song') + ' logged in ' + to.name + '.', 'Undo', undo);
+    else { notice(r.path.name + ' saved to ' + to.name + '. ' + plural(r.stepsAdded, 'new step') + ', ' + plural(r.songsAdded, 'new song') + '.' + (r.logged ? ' ' + plural(r.logged, 'song') + ' logged.' : ''), 'Undo', undo); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
   }
 
   /* ---------- MusicBrainz: at most one request a second ---------- */
@@ -225,7 +230,7 @@
   function opts() { return [].slice.call(box.querySelectorAll('.opt')); }
   function draw(local, remote, msg, retry) {
     active = -1; q.removeAttribute('aria-activedescendant'); box.replaceChildren();
-    var add = function (s) { box.append(el('button', { className: 'opt', role: 'option', type: 'button', tabIndex: -1, 'aria-selected': 'false', on: function () { choose(s); } }, songEl(s))); };
+    var add = function (s) { box.append(el('button', { className: 'opt', role: 'option', type: 'button', tabIndex: -1, 'aria-selected': 'false', on: function () { choose(s, 'searched'); } }, songEl(s))); };
     if (local.length) { box.append(el('p', { className: 'label', textContent: net.on() ? 'In this shared web' : 'In your webs' })); local.forEach(add); }
     box.append(el('p', { className: 'label', textContent: 'MusicBrainz' }));
     remote.forEach(add);
@@ -272,9 +277,11 @@
   /* ---------- dialogs ---------- */
   var dlg = $('dlg');
   function open(title, body, back) {
+    var n = $('notice'), keep = dlg.open && !n.hidden && !n.querySelector('button'); document.body.append(n); // A message inside the last dialog outlives it, but Undo never moves into another one.
     dlg.replaceChildren(el('div', { className: 'd-head' }, el('h2', { id: 'dlgH', textContent: title }), el('button', { className: 'text', textContent: back ? 'Back' : 'Close', on: back || function () { dlg.close(); } })), el('div', { className: 'd-body' }));
     dlg.lastChild.append.apply(dlg.lastChild, body.filter(Boolean));
     if (!dlg.open) dlg.showModal();
+    if (keep) dlg.append(n); else n.hidden = true;
   }
   dlg.addEventListener('close', function () { document.body.append($('notice')); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
@@ -283,6 +290,7 @@
     var err = el('p', { className: 'err', role: 'alert' }), f = el('form', { className: 'd-form', style: 'display:grid;gap:1rem', noValidate: true });
     fields.forEach(function (x) { f.append(x.node); });
     f.append(err, el('div', { className: 'btns' }, el('button', { className: 'primary', textContent: button })));
+    f.oninput = function () { err.textContent = ''; };
     f.onsubmit = function (e) { e.preventDefault(); var m = done(); if (m) err.textContent = m; };
     open(title, [f], back); if (fields[0].input) fields[0].input.focus();
   }
@@ -292,7 +300,7 @@
     var t = field('Title', s.title), a = field('Artist', s.artist), al = field('Album (optional)');
     form('Add a song', [t, a, al], 'Add to path', function () {
       if (!t.input.value.trim() || !a.input.value.trim()) return 'Enter a title and an artist.';
-      dlg.close(); choose({ title: t.input.value, artist: a.input.value, album: al.input.value.trim() });
+      dlg.close(); choose({ title: t.input.value, artist: a.input.value, album: al.input.value.trim() }, 'searched');
     });
   }
   $('pasteBtn').onclick = function () {
@@ -447,17 +455,29 @@
   function webDialog(w, upTo) {
     upTo = upTo || PART; var unused = C.unusedSongs(w), back = function () { webDialog(w, upTo); };
     open(w.name, [
-      el('div', { className: 'btns' }, el('button', { className: 'sec', textContent: 'Export', disabled: !w.paths.length, on: function () { exportDialog('Export ' + w.name, C.exportWeb(w), w.name, back); } }), el('button', { className: 'sec', textContent: 'Rename', on: function () { rename(w, back); } }), el('button', { className: 'sec danger', textContent: 'Delete web', on: function () {
+      el('div', { className: 'btns' }, el('button', { className: 'sec', textContent: 'Export', disabled: !w.paths.length, on: function () { exportDialog('Export ' + w.name, C.exportWeb(w), w.name, back); } }), el('button', { className: 'sec', textContent: 'Rename', on: function () { rename(w, back); } }), (w.log || []).length ? el('button', { className: 'sec', textContent: 'Push log, ' + w.log.length.toLocaleString(), on: function () { logDialog(w, back); } }) : null, el('button', { className: 'sec danger', textContent: 'Delete web', on: function () {
         confirmBox('Delete ' + w.name + '?', 'This removes ' + plural(w.paths.length, 'path') + ' from this browser. Export it first if you might want it back.', 'Delete web', function () { state.webs = state.webs.filter(function (x) { return x !== w; }); state.on = state.on.filter(function (id) { return id !== w.id; }); if (!state.webs.length) { var f = fresh(true); state.webs = f.webs; state.on = f.on; state.current = f.current; } }, back, function () { dlg.close(); });
       } })),
       w.paths.length ? el('ul', { className: 'items' }, ...w.paths.slice(0, upTo).map(function (p) {
         return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: p.name }), el('span', { textContent: plural(p.songs.length, 'song') + ': ' + w.songs[p.songs[0]].title + ' → ' + w.songs[p.songs[p.songs.length - 1]].title }), stamp(p.createdAt) ? el('time', { className: 'when', dateTime: p.createdAt, textContent: 'Pushed ' + stamp(p.createdAt) }) : null),
           el('button', { className: 'text', textContent: 'Rename', 'aria-label': 'Rename ' + p.name, on: function () { rename(p, back); } }),
-          el('button', { className: 'text danger', textContent: 'Delete', 'aria-label': 'Delete ' + p.name, on: function () { confirmBox('Delete ' + p.name + '?', 'Steps used only by this path will disappear. Its songs stay in the web.', 'Delete path', function () { w.paths.splice(w.paths.indexOf(p), 1); }, back, back); } }));
+          el('button', { className: 'text danger', textContent: 'Delete', 'aria-label': 'Delete ' + p.name, on: function () { confirmBox('Delete ' + p.name + '?', 'Steps used only by this path will disappear. Its songs and push log entries stay in the web.', 'Delete path', function () { w.paths.splice(w.paths.indexOf(p), 1); }, back, back); } }));
       })) : el('p', { textContent: 'No paths yet.' }),
       w.paths.length > upTo ? el('button', { className: 'sec', textContent: 'Show more, ' + (w.paths.length - upTo).toLocaleString() + ' left', on: function () { var y = dlg.lastChild.scrollTop; webDialog(w, upTo + PART); dlg.lastChild.scrollTop = y; } }) : null,
-      unused.length ? el('button', { className: 'sec', textContent: 'Remove ' + plural(unused.length, 'song') + ' not used in any path', on: function () { unused.forEach(function (id) { delete w.songs[id]; }); commit(); back(); } }) : null
+      unused.length ? el('button', { className: 'sec', textContent: 'Remove ' + plural(unused.length, 'song') + ' not used in any path', on: function () { C.dropSongs(w, unused); commit(); back(); } }) : null
     ]);
+  }
+  // Every time a searched song was pushed, newest first.
+  function logDialog(w, back, upTo) {
+    upTo = upTo || PART; var own = !w.keyed, all = w.log.slice().reverse(), again = function (n) { var y = dlg.lastChild.scrollTop; if (w.log.length) logDialog(w, back, n); else back(); dlg.lastChild.scrollTop = y; };
+    open('Push log', [el('p', { textContent: 'Each time a song was searched and pushed to ' + w.name + ', including repeats, and each song a new branch started from. Other songs reached by exploring aren’t logged.' }),
+      el('ul', { className: 'items log' }, ...all.slice(0, upTo).map(function (x) {
+        var s = w.songs[x.song];
+        return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: s.title }), el('span', { textContent: s.artist + (x.after ? ' · after ' + w.songs[x.after].title : ' · first in its path') }), el('span', { textContent: (x.how === 'branch' ? 'Branch started here' : 'Searched') + (x.who ? ' by ' + x.who : '') }), el('time', { className: 'when', dateTime: x.at, textContent: stamp(x.at) })),
+          own && el('button', { className: 'text danger', textContent: 'Remove', 'aria-label': 'Remove ' + s.title + ' from the log', on: function () { w.log.splice(w.log.indexOf(x), 1); commit(); again(upTo); } }));
+      })),
+      all.length > upTo ? el('button', { className: 'sec', textContent: 'Show more, ' + (all.length - upTo).toLocaleString() + ' left', on: function () { again(upTo + PART); } }) : null
+    ], back);
   }
   function rename(o, back) { var f = field('Name', o.name, 80); form('Rename', [f], 'Save name', function () { var n = f.input.value.trim(); if (!n) return 'Enter a name.'; o.name = n; commit(); back(); }, back); f.input.select(); }
   function confirmBox(title, text, button, fn, back, after) { open(title, [el('p', { textContent: text }), el('div', { className: 'btns' }, el('button', { className: 'sec danger', textContent: button, on: function () { fn(); commit(); after(); } }), el('button', { className: 'sec', textContent: 'Cancel', on: back }))], back); }
@@ -527,7 +547,7 @@
     if (!s) return p.replaceChildren(el('p', { className: 'muted', textContent: 'Drag to spin, pinch or scroll to zoom, and tap a song to travel to it.' + (viz.info().total > viz.info().shown ? ' Showing the ' + viz.info().shown.toLocaleString() + ' most connected of ' + viz.info().total.toLocaleString() + ' songs.' : '') }), ...net.vizPanel(null));
     var next = C.branches(w, s.id);
     p.replaceChildren(el('div', { className: 'viz-song' }, withDate(s), lyricsBtn(s, 'sec'), el('button', { className: 'primary', textContent: 'Add to path', on: function () {
-      var undo = snapshot(); if (!C.append(web(), s)) return notice('That song is already the last step.');
+      var undo = snapshot(); if (!C.append(web(), s, 'clicked')) return notice('That song is already the last step.');
       commit(); notice(s.title + ' added to your path.', 'Undo', undo);
     } })), el('p', { className: 'muted', textContent: next.length ? 'Leads to' : 'Nothing follows this song yet.' }),
     next.length ? el('div', { className: 'viz-next' }, ...next.map(function (r) { return el('button', { className: 'sec', textContent: r.song.title, 'aria-label': r.song.title + ', ' + r.song.artist, on: function () { viz.select(r.song.id); } }); })) : '', ...net.vizPanel(s));
@@ -566,7 +586,8 @@
   showUrl();
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { viewCache = null; state = load(); render(); } });
-  net.init({ el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl });
+  net.init({ logDialog: logDialog, el: el, open: open, form: form, field: field, confirmBox: confirmBox, notice: notice, hint: function (t) { if ($('notice').hidden) notice(t); }, copy: copy, plural: plural, stamp: stamp, show: show, push: push, commit: commit, refresh: refresh, close: function () { dlg.close(); }, webs: function () { return state.webs; }, done: function () { $('notice').hidden = true; }, unlink: showUrl });
+  $('protocol').textContent = C.PROTOCOL;
   render(); save();
   if ('serviceWorker' in navigator && window.isSecureContext) try { navigator.serviceWorker.register('./sw.js').catch(function () {}); } catch (e) { /* unavailable in embedded previews */ }
 })();

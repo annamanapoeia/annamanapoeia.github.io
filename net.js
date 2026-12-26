@@ -29,14 +29,16 @@
   /* ---------- invite links and backup codes ---------- */
   function newRoom(name) { var add = newKey(); return { id: pubOf(add), read: hex(random(32)), add: add, name: name }; }
   // canAdd: include the adding key. Otherwise only the reading key and the web's public id.
-  function invite(room, canAdd) { return (canAdd ? 'a' : 'v') + b64u(join(unhex(room.read), unhex(canAdd ? room.add : room.id))) + '.' + encodeURIComponent(room.name); }
+  // The ID of whoever started the web can follow the name, so people can check it.
+  function invite(room, canAdd) { return (canAdd ? 'a' : 'v') + b64u(join(unhex(room.read), unhex(canAdd ? room.add : room.id))) + '.' + encodeURIComponent(room.name) + (room.owner ? '&o=' + room.owner : ''); }
   function readInvite(text) {
-    var m = /(?:#join=|^\s*)([av])([\w-]{86})(?:\.([^\s#]*))?\s*$/.exec(String(text)), name = '';
+    var m = /(?:#join=|^\s*)([av])([\w-]{86})(?:\.([^\s#&]*))?(?:&o=(ob[pw]1_[\w-]{48,59}))?\s*$/.exec(String(text)), name = '';
     if (!m) return null;
     try {
       var b = unb64u(m[2]), key = hex(b.subarray(32)), r = { read: hex(b.subarray(0, 32)) };
       try { name = decodeURIComponent(m[3] || ''); } catch (e) { /* cut-off name */ }
       r.name = line(name, 80) || 'Shared web';
+      if (m[4]) r.owner = m[4];
       if (m[1] === 'a') { r.add = key; r.id = pubOf(key); } else r.id = key;
       return r;
     } catch (e) { return null; }
@@ -46,6 +48,46 @@
     var m = /^\s*OB-([\w-]{48})\s*$/.exec(text); if (!m) return null;
     try { var b = unb64u(m[1]), k = hex(b.subarray(0, 32)); pubOf(k); return (await backupCode(k)) === text.trim() ? k : null; } catch (e) { return null; }
   }
+
+  /* ---------- identity ----------
+     An identity is a random key and nothing else. There are two kinds, and their formats can't be mixed up:
+       personal key   ID obp1_…   backup code OB-…    the same person in any web
+       web key        ID obw1_…   backup code OBW-…   one person in one web
+     To check someone, send them a new code (obc1_…). They answer with a proof (obs1_…) signed by either kind of key.
+     This works between people or programs, over any channel, with no server. */
+  async function pack(prefix, bytes) { return prefix + b64u(join(bytes, (await sha(join(enc.encode(prefix), bytes))).subarray(0, 4))); }
+  async function unpack(prefix, size, text) {
+    var n = Math.ceil((size + 4) * 4 / 3), m = new RegExp('(?:^|[^\\w-])' + prefix + '([\\w-]{' + n + '})(?![\\w-])').exec(String(text)); if (!m) return null;
+    try { var b = unb64u(m[1]).subarray(0, size); return await pack(prefix, b) === prefix + m[1] ? b : null; } catch (e) { return null; }
+  }
+  // Which web a web key belongs to, without revealing the web's public id.
+  async function webTag(room) { return (await sha('orions-belt:web:' + room)).subarray(0, 8); }
+  async function idOf(pub, room) { return room ? pack('obw1_', join(unhex(pub), await webTag(room))) : pack('obp1_', unhex(pub)); }
+  // { id, kind: 'personal' or 'web', key, tag }, or null
+  async function readId(text) {
+    var b = await unpack('obp1_', 32, text); if (b) return { id: await pack('obp1_', b), kind: 'personal', key: hex(b), tag: '' };
+    b = await unpack('obw1_', 40, text); return b && { id: await pack('obw1_', b), kind: 'web', key: hex(b.subarray(0, 32)), tag: hex(b.subarray(32)) };
+  }
+  // Could this ID's owner be using it in this web? Personal keys work anywhere.
+  async function inWeb(who, room) { return who.kind === 'personal' || who.tag === hex(await webTag(room)); }
+  function newCheck() { return pack('obc1_', random(16)); }
+  async function readCheck(text) { var b = await unpack('obc1_', 16, text); return b && pack('obc1_', b); }
+  function claim(id, check) { return sha('orions-belt:identity:v1:' + id + ':' + check); }
+  // Answers a check with a personal key, or with a web key when room is given.
+  async function prove(key, room, check) {
+    await ready(); var c = await readCheck(check); if (!c) return null;
+    var id = await idOf(pubOf(key), room);
+    return 'obs1_' + id + '.' + c + '.' + b64u(unhex(await sign(await claim(id, c), key)));
+  }
+  // The ID that answered this exact check, or null.
+  async function checkProof(proof, check) {
+    await ready(); var m = /obs1_(ob[pw]1_[\w-]+)\.(obc1_[\w-]+)\.([\w-]{86})(?![\w-])/.exec(String(proof)); if (!m || !check || m[2] !== check) return null;
+    var who = await readId(m[1]); if (!who || who.id !== m[1]) return null;
+    try { return await verify(hex(unb64u(m[3])), await claim(who.id, check), who.key) ? who : null; } catch (e) { return null; }
+  }
+  // A web key's code also holds the web's invite, so it opens that web on another device.
+  async function webCode(key, room) { return await pack('OBW-', join(unhex(key), unhex(room.id))) + '.' + invite(room, !!room.add); }
+  async function readWebCode(text) { var m = /^\s*(OBW-[\w-]+)\.(\S+)\s*$/.exec(text), b = m && await unpack('OBW-', 64, m[1]), r = b && readInvite('#join=' + m[2]); if (!r || r.id !== hex(b.subarray(32))) return null; try { var k = hex(b.subarray(0, 32)); pubOf(k); return { key: k, room: r }; } catch (e) { return null; } }
 
   /* ---------- messages ---------- */
   // One line of plain text: no control, invisible, or direction-changing characters.
@@ -86,14 +128,14 @@
         if (!Array.isArray(p) || p.length < 2 || p.length > 1000) throw new Error('path');
         return p.map(function (s) {
           var t = line(s.title, 300), a = line(s.artist, 300); if (!t || !a) throw new Error('song');
-          return { title: t, artist: a, album: line(s.album, 300), mbid: /^[0-9a-f-]{36}$/.test(s.mbid) ? s.mbid : '' };
+          return { title: t, artist: a, album: line(s.album, 300), mbid: /^[0-9a-f-]{36}$/.test(s.mbid) ? s.mbid : '', log: s.log === 'searched' || s.log === 'branch' ? s.log : '' };
         });
       });
     } else if (m.type === 'remove') {
       if (!Array.isArray(m.ids) || m.ids.length > 300 || !m.ids.every(function (x) { return /^[0-9a-f]{64}:\d{1,3}$/.test(x); })) return null;
       o.ids = m.ids.slice();
     } else if (m.type === 'here') {
-      o.song = typeof m.song === 'string' ? m.song.slice(0, 700) : ''; o.canAdd = m.canAdd === true; o.gone = m.gone === true;
+      o.song = typeof m.song === 'string' ? m.song.slice(0, 700) : ''; o.canAdd = m.canAdd === true; o.gone = m.gone === true; o.hello = m.hello === true;
     } else return null;
     return o;
   }
@@ -101,7 +143,7 @@
   function batches(paths) {
     var out = [], cur = [], size = 0;
     paths.forEach(function (p) {
-      var list = p.map(function (s) { return { title: s.title, artist: s.artist, album: s.album || '', mbid: s.mbid || '' }; }), n = enc.encode(JSON.stringify(list)).length;
+      var list = p.map(function (s) { return Object.assign({ title: s.title, artist: s.artist, album: s.album || '', mbid: s.mbid || '' }, s.log ? { log: s.log } : {}); }), n = enc.encode(JSON.stringify(list)).length;
       if (n > 48000 || p.length > 1000) throw new Error('One path is too long to share. Split it into shorter paths.');
       if (cur.length && (size + n > 48000 || cur.length >= 300)) { out.push(cur); cur = []; size = 0; }
       cur.push(list); size += n;
@@ -133,14 +175,14 @@
   async function tune(room, me, relays, db, on) {
     await ready();
     var log = new Map(), people = new Map(), links = [], closed = false, session = newKey(), queue = Promise.resolve(), full = false, saveFailed = false;
-    var myId = pubOf(me.key), spot = '', lastSent = 0, spotTimer = null, arrived = [], arriveTimer = null, seen = new Set();
+    var began = Date.now(), myId = pubOf(me.key), spot = '', lastSent = 0, spotTimer = null, arrived = [], arriveTimer = null, seen = new Set();
     try { (await db.all(room.id)).forEach(function (x) { log.set(x.id, x); }); } catch (e) { saveFailed = true; }
 
     function dropped() { var s = new Set(); log.forEach(function (x) { if (x.msg.type === 'remove') x.msg.ids.forEach(function (i) { s.add(x.msg.by + i); }); }); return s; }
     function gone(x, d) { return x.msg.type === 'push' && x.msg.paths.every(function (p, i) { return d.has(x.msg.by + x.id + ':' + i); }); }
     async function keep(msg, ev, live) {
       if (log.has(msg.id)) return;
-      if (log.size >= MAX_LOG) { if (!full) { full = true; on.status(); } return; }
+      if (log.size >= MAX_LOG + (msg.type === 'remove' ? 500 : 0)) { if (!full) { full = true; on.status(); } return; }
       var x = { id: msg.id, room: room.id, msg: msg, ev: ev }; log.set(msg.id, x);
       try { await db.put(x); } catch (e) { saveFailed = true; }
       if (closed) return;
@@ -157,7 +199,7 @@
       if (msg.gone) { people.delete(msg.by); return on.people(); }
       if (!was && people.size >= MAX_PEOPLE) return;
       msg.seen = Date.now(); people.set(msg.by, msg); on.people();
-      if (!was) setTimeout(function () { here(); }, Math.random() * 800); // Let a newcomer see this person too.
+      if (!was || msg.hello) setTimeout(function () { here(); }, Math.random() * 800); // Let someone who just arrived or reloaded see this person too.
     }
 
     function relay(url) {
@@ -209,6 +251,7 @@
 
     async function write(body) {
       if (!room.add) throw new Error('This link can view the shared web, but not add to it.');
+      if (body.type === 'push' && log.size >= MAX_LOG) throw new Error('This shared web is full, so nothing was pushed. Export it, then start a new shared web with the copy.');
       var s = await seal(room, me, body, LOG, room.add);
       await keep(s.msg, s.ev, true); links.forEach(function (l) { l.publish(s.ev); }); on.status();
       return s.msg;
@@ -218,7 +261,7 @@
       if (closed) return; clearTimeout(spotTimer);
       var due = lastSent + (soon ? 300 : 1200) - Date.now();
       if (due > 0) { spotTimer = setTimeout(here, due); return; }
-      lastSent = Date.now(); await live({ song: spot });
+      lastSent = Date.now(); await live({ song: spot, hello: lastSent - began < 5000 });
     }
     async function live(body) { var s = await seal(room, me, Object.assign({ type: 'here', canAdd: !!room.add }, body), LIVE, session); links.forEach(function (l) { l.send(['EVENT', s.ev]); }); }
     var beat = setInterval(function () {
@@ -250,6 +293,6 @@
     };
   }
 
-  var api = { ready: ready, COLORS: COLORS, LOG: LOG, LIVE: LIVE, newKey: newKey, pubOf: pubOf, newRoom: newRoom, invite: invite, readInvite: readInvite, backupCode: backupCode, readBackup: readBackup, line: line, seal: seal, unseal: unseal, batches: batches, store: store, tune: tune };
+  var api = { idOf: idOf, readId: readId, inWeb: inWeb, newCheck: newCheck, readCheck: readCheck, prove: prove, checkProof: checkProof, webCode: webCode, readWebCode: readWebCode, ready: ready, COLORS: COLORS, LOG: LOG, LIVE: LIVE, newKey: newKey, pubOf: pubOf, newRoom: newRoom, invite: invite, readInvite: readInvite, backupCode: backupCode, readBackup: readBackup, line: line, seal: seal, unseal: unseal, batches: batches, store: store, tune: tune };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Net = api;
 })(typeof self !== 'undefined' ? self : this);

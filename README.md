@@ -80,6 +80,17 @@ To use another static host, upload the same files there. Use an `https` address,
 
 Edit or upload the changed files, and the site republishes itself. When you take a newer `index.html` from the original, copy your settings block into it. Returning visitors keep their own webs, so a new starter web only appears for new visitors. If you add or rename a file the site loads, add it to `FILES` in `sw.js` so it works offline, and change the `CACHE` name there.
 
+## Protocol version
+
+This is version 1.0 of the **ob-hypnosphere** protocol, which any site or program can follow to exchange webs. The version is set once, as `PROTOCOL` in `core.js`. The Guide shows it, and exported web files carry it as `protocol`. Version 1.0 covers:
+
+- **Rules:** songs, paths, and pushes, in `PLAN.md`
+- **Files:** `orions-belt-web` files with `version` 1, including the [push log](#push-log)
+- **Shared webs:** encrypted messages with `v` 1, and [their links](#shared-webs)
+- **Identity:** [personal and web keys, codes, and proofs](#identity-keys)
+
+Forks can change the site's name, look, songs, and relays and still follow 1.0. If a fork changes the rules or formats, give its protocol another name or version so files and messages aren't confused. Files without `protocol` were made before 1.0 was named and still open.
+
 ## Files
 
 - `index.html`: settings, page, and Guide
@@ -89,11 +100,11 @@ Edit or upload the changed files, and the site republishes itself. When you take
 - `app.js`: interface, storage, and requests to MusicBrainz and LRCLIB
 - `viz.js`: 3D view, with no libraries. Webs over 600 songs are drawn with WebGL2
 - `layout.js`: arranges large webs in the background
-- `net.js`: shared web keys, encryption, checks, and relay connections
+- `net.js`: identity and shared web keys, encryption, checks, and relay connections
 - `online.js`: shared web screens
 - `secp256k1.js`: signatures, from [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0
 - `sw.js`, `manifest.webmanifest`: offline use and installation
-- `core.test.js`: tests for the rules, settings, dates, shared web rules, and bundles
+- `core.test.js`: tests for the rules, settings, dates, push log, shared web rules, identity keys, and bundles
 - `PLAN.md`: product rules and known limits
 - `*.woff2`, `*.png`: fonts and icons
 
@@ -115,8 +126,52 @@ You don't run or store anything for these. Visitors' browsers connect straight t
 - **Messages.** Pushes and removals are event kind 8463, which relays store. Who's here is kind 28463, which relays pass along without storing. Contents use AES-256-GCM. Each message is signed by the person inside the encryption, and by the adding key (or a temporary key for who's here) outside it.
 - **Limits.** 3,000 stored messages in a web and 50 people shown at once. The defaults were tested with small groups.
 - **Choosing relays.** Use at least two or three that accept these kinds without an account or payment. The default relays are run by other people, who can change their rules, delete old messages, or shut down. Each visitor's device keeps a copy and resends what a relay is missing.
-- **No moderation or accounts.** Names aren't verified, and the site has no way to remove another person's push for everyone. Someone with an adding link and their own tools could ask relays to delete messages, but devices that have copies send them back.
+- **No moderation or accounts.** Names aren't verified unless people [check each other's keys](#identity-keys), and the site has no way to remove another person's push for everyone. Someone with an adding link and their own tools could ask relays to delete messages, but devices that have copies send them back.
 - **Not audited.** The encryption uses the browser's built-in tools and a well-known signature library, but nobody outside the project has reviewed how this site combines them.
+
+## Identity keys
+
+An identity is a random secp256k1 key and nothing else. There is no account, list, or authority. People or programs check each other directly, over any channel, and each device keeps its own list of keys it has checked.
+
+| | Personal key | Web key |
+| --- | --- | --- |
+| Used in | Any web | One shared web |
+| Public ID | `obp1_…` | `obw1_…` |
+| Secret backup code | `OB-…` | `OBW-…` |
+
+1. The checker makes a random code, `obc1_…`, and sends it.
+2. The other side signs it with either kind of key and returns a proof, `obs1_…`.
+3. The checker tests the proof against that exact code and gets the ID that signed it.
+
+All formats include a checksum. The first four bytes of SHA-256 over the prefix and the data are added to the data, and the result is written as base64url after the prefix. An `obp1_` ID holds the 32-byte public key. An `obw1_` ID adds the first 8 bytes of SHA-256 of `orions-belt:web:` and the web's public ID. A proof is `obs1_ID.CODE.SIGNATURE`, a BIP-340 Schnorr signature of SHA-256 of `orions-belt:identity:v1:ID:CODE`. The signature covers the ID, so a web key's proof can't pass as a personal one.
+
+Programs can use `net.js` in Node.js, with no relay or website:
+
+```js
+const Net = require('./net.js');
+(async () => {
+  await Net.ready();
+  const key = Net.newKey();                          // Keep this secret
+  const code = await Net.newCheck();                 // The checker sends this
+  const proof = await Net.prove(key, null, code);    // For a web key, pass the web's public ID instead of null
+  console.log(await Net.checkProof(proof, code));    // { id, kind, key, tag }, or null if it isn't valid
+})();
+```
+
+`core.test.js` has fixed examples for testing other versions of this.
+
+People manage their keys under **Webs > Keys**, and can have several of each kind. An `OBW-` code is the packed key and web ID, a dot, and the web's invite, so it opens that web on another device. Removing a key deletes it from that device only.
+
+A proof shows control of a key, not a real name. Someone could forward a code to the real key holder and return their answer, so send codes where you already know the person. A starter's ID in an invite is a claim to check, and gives no extra powers. Use each code once.
+
+## Push log
+
+Exports have an optional `log` list. Each entry has a `song`, the song before it in the path (`after`, empty for the first), its place in the path (`step`, from 1), `how`, and the UTC time it was pushed (`at`).
+
+- `searched`: the song was found by search or entered by hand. Every push counts, including repeats.
+- `branch`: the song was chosen from the web, and the path left its existing steps there with a searched song or a new step.
+
+Other explored songs, pasted playlists, and the starter web aren't logged. Clicking alone never logs anything. Entries only begin with this version, and files without a log still open. When copies of a web are combined, an identical entry counts once. In shared webs, a push message marks each song with `log`, and hiding or removing a push takes its entries with it.
 
 ## APIs
 

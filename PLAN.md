@@ -2,6 +2,8 @@
 
 Orion's Belt is a site for making, exploring, and sharing webs of songs.
 
+Protocol: ob-hypnosphere 1.0. See `README.md`.
+
 ## Purpose
 
 Turn song associations into data quickly, connect them into webs, and share those webs, with everything stored on the user's device unless they choose to join a shared web.
@@ -11,8 +13,9 @@ Turn song associations into data quickly, connect them into webs, and share thos
 1. **Songs are unique.** Each song has one entry per web. Versions by the same artist count as one song; covers by other artists are separate.
 2. **Paths are single units.** A pushed path is stored whole, in order, and one way.
 3. **Only users create routes.** Steps exist only because a user pushed them. Nothing is suggested, inferred, or reversed.
-4. **Browsing isn't data.** If every step already exists in that direction, Push saves nothing. If any step is new, the whole path is saved.
+4. **Browsing isn't data.** If every step already exists in that direction, Push adds no path. If any step is new, the whole path is saved.
 5. **Paths can cross.** At a shared song, the branch list shows every pushed next step and its path name.
+6. **Pushes are logged.** On Push, each searched song gets a dated log entry, including repeats, and so does the song a branch starts from. Exploring, pasting, and clicking without pushing aren't logged. Songs still have one entry and repeat paths aren't added.
 
 ## Two windows
 
@@ -44,6 +47,7 @@ A shared web is a group space where the messages are paths. The site starts offl
 - **Joining:** by link. View links explore, adding links push. A first-time visitor who opens a link creates an identity (name and color, no account) and sees a short security explanation before anything connects.
 - **Rules:** the same as any web. Songs are unique, paths are whole and one way, and nothing is generated. Exact repeats show once.
 - **Removing:** only the person who pushed a path can remove it for everyone. Others can hide it on their own device.
+- **Identity:** a random key, either personal or only for one web. A person can have several of each. Keys lists them, copies or removes them, and goes to the web each one leads to, after asking to go online. People or programs check each other with a code and a signed proof. There is no authority, and starting a web gives no extra powers.
 - **Network:** encrypted messages through public Nostr relays, chosen over direct connections so people in a web never get each other's IP addresses. There is no server to run.
 
 ## Starter web

@@ -71,3 +71,25 @@ const old=JSON.parse(JSON.stringify(C.exportWeb(w)));old.songs.forEach(s=>delete
 A.equal(C.findSong(C.union([C.importText(JSON.stringify(old))[0],w]),S('One')).addedAt,'2020-01-02T00:00:00.000Z');console.log('dates ok');}
 {const m=(id,by,at,x)=>({id,by,at,name:by,color:0,...x}),p=l=>l.map(t=>S(t)),w=C.roomWeb([m('b','Ben',2e12,{type:'push',paths:[p(['A','B']),p(['B','C'])]}),m('a','Ana',1e12,{type:'push',paths:[p(['A','B'])]}),m('c','Ana',3e12,{type:'remove',ids:['b:1','a:0']})],'R',[]);
 A.equal(w.paths.map(x=>x.id).join(),'b:0,b:1','Only your own paths can be removed');A.equal(w.paths[0].who,'Ben');A.equal(C.roomWeb([m('a','Ana',1e12,{type:'push',paths:[p(['A','B'])]})],'R',['a:0']).paths.length,0);console.log('shared webs ok');}
+{const w=C.newWeb('Log'),add=(t,how)=>C.append(w,S(t),how),how=()=>w.log.map(x=>w.songs[x.song].title+':'+x.how+':'+(x.after?w.songs[x.after].title:'')).join();
+add('A','searched');add('B','searched');A.equal(C.push(w).status,'saved');A.equal(how(),'A:searched:,B:searched:A');
+add('A','searched');add('B','searched');A.equal(C.push(w).status,'logged','A searched repeat is logged');A.equal(w.paths.length,1);A.equal(w.log.length,4);
+add('A','clicked');add('B','clicked');A.equal(C.push(w).status,'redundant','Exploring is not logged');A.equal(w.log.length,4);w.log=[];
+add('A','clicked');add('B','clicked');add('C','searched');add('D','searched');C.push(w);A.equal(how(),'B:branch:A,C:searched:B,D:searched:C','A branch starts at the last explored song');w.log=[];
+add('A','clicked');add('D','clicked');C.push(w);A.equal(how(),'A:branch:','A new step between explored songs starts a branch');w.log=[];
+add('X');add('Y');C.push(w);A.equal(w.log.length,0,'Pasted songs are not logged');
+add('A','clicked');add('B','searched');C.push(w);A.equal(how(),'A:branch:,B:searched:A');A.ok(!Object.values(w.songs).some(s=>'how' in s));
+const back=C.importText(JSON.stringify(C.exportWeb(w)))[0];A.equal(back.log.length,2);A.equal(back.log[0].how,'branch');A.equal(C.union([w,back]).log.length,2,'Copies of an entry count once');
+C.dropSongs(w,[w.log[0].song]);A.equal(w.log.length,0);
+const p=(a,b)=>[{...S('A'),log:a},{...S('B'),log:b}],m=(id,by,at,x)=>({id,by,at,name:by,color:0,...x}),r=[m('a','Ana',1e12,{type:'push',paths:[p('searched','searched')]}),m('b','Ben',2e12,{type:'push',paths:[p('branch','searched')]})],q=C.roomWeb(r,'R');
+A.equal(q.paths.length,1);A.equal(q.log.length,4);A.equal(q.paths[0].again[0].id,'b:0');A.equal(C.roomWeb(r.concat(m('c','Ben',3e12,{type:'remove',ids:['b:0']})),'R').log.length,2);console.log('push log ok');}
+// Fixed examples: secret key 0101…01, web public ID 0202…02.
+(async()=>{const N=require('./net.js'),V={"code":"obc1_42uZ70V-MzGTPtF5RSukPSMLuWs","pid":"obp1_G4TFVnsSZECZXT7VqroFZdceGDRgSBn_nBf16dXdB4_7rpwH","wid":"obw1_G4TFVnsSZECZXT7VqroFZdceGDRgSBn_nBf16dXdB4825apf-s6en71RaNo","proof":"obs1_obp1_G4TFVnsSZECZXT7VqroFZdceGDRgSBn_nBf16dXdB4_7rpwH.obc1_42uZ70V-MzGTPtF5RSukPSMLuWs.q14X6gY1bhm8aNMPi7JlxGgiRky-xedoDlbvfFbxDBaJMnZ0c3e1MWh6Lb9ItAvdiE_V_z3YgTPE_BFHGV9K2Q","web":"obs1_obw1_G4TFVnsSZECZXT7VqroFZdceGDRgSBn_nBf16dXdB4825apf-s6en71RaNo.obc1_42uZ70V-MzGTPtF5RSukPSMLuWs.9ssOf4KVPa16E5dR5OV8gBUo0b7kL-Gb-63E8IMy9Ey6EaG0UB2nmfZw6bQ_hvGdt-Tbr1LN1WzBduPSC0SL5g"},k='01'.repeat(32),web='02'.repeat(32),other='03'.repeat(32);await N.ready();
+A.equal(await N.idOf(N.pubOf(k)),V.pid);A.equal(await N.idOf(N.pubOf(k),web),V.wid);A.equal((await N.checkProof('Here: '+V.proof+'\n',V.code)).id,V.pid);
+const w=await N.checkProof(V.web,V.code);A.equal(w.kind,'web');A.ok(await N.inWeb(w,web));A.ok(!await N.inWeb(w,other));
+const c=await N.newCheck();A.equal((await N.checkProof(await N.prove(k,web,c),c)).id,V.wid);A.equal(await N.checkProof(V.proof,c),null,'A proof only answers its own code');
+A.equal(await N.checkProof(V.web.replace(V.wid,V.pid),V.code),null,'Key types can’t be swapped');A.equal(await N.checkProof(V.proof.replace(V.pid,V.wid),V.code),null);
+A.equal(await N.checkProof(V.proof.replace(V.pid,await N.idOf(N.pubOf(N.newKey()))),V.code),null);A.equal(await N.prove(k,null,V.code.slice(0,-1)),null);
+const wr=N.newRoom('T & x'),b=await N.webCode(k,wr);A.deepEqual(await N.readWebCode(b),{key:k,room:{read:wr.read,name:wr.name,add:wr.add,id:wr.id}});A.equal(await N.readWebCode(b.split('.')[0]+'.'+N.invite(N.newRoom('Z'),true)),null);A.equal((await N.readWebCode(await N.webCode(k,{...wr,add:undefined}))).room.add,undefined);A.equal(await N.readBackup(b),null);A.equal(await N.readWebCode(await N.backupCode(k)),null);A.equal(await N.readBackup(await N.backupCode(k)),k);
+const r=N.newRoom('A & B.c');A.equal(N.readInvite('#join='+N.invite(r,false)).owner,undefined);r.owner=V.wid;const i=N.readInvite('#join='+N.invite(r,true));A.equal(i.owner,V.wid);A.equal(i.name,r.name);console.log('identity ok');})().catch(e=>{console.error(e);process.exit(1)});
+A.equal(C.PROTOCOL,'ob-hypnosphere 1.0');A.equal(C.exportWeb(C.newWeb('P')).protocol,C.PROTOCOL);A.ok(require('fs').readFileSync(__dirname+'/README.md','utf8').includes('version 1.0 of the **ob-hypnosphere** protocol'));

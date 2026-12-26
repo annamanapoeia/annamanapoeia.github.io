@@ -244,4 +244,9 @@ dialog{border-radius:16px}
 .row.more{color:var(--accent);font-size:var(--sm)}
 .when{display:block;font-size:var(--xs);color:var(--muted)}
 .intro{display:grid;gap:var(--s2)}
+.log li{padding:var(--s2) 0}
+.keys li{flex-wrap:wrap;padding:var(--s3) 0}.keys .song{flex:1 1 12rem}
+.code{overflow-wrap:anywhere;font-size:var(--xs)}
+.d-body label.tick{display:flex;align-items:flex-start;gap:var(--s3);min-height:44px}
+.tick input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent)}
 .prose [data-online]:is(div){display:grid;gap:var(--s4)}

@@ -139,6 +139,7 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <h3>Make a path</h3>
   <p>Search for a song and choose it, then choose what comes next, either from the songs it already leads to or with another search. Adding the artist gives better matches. To branch from a song already in your web, start a new path with it.</p>
   <p>Nothing is added to a web until you select Push. A path is saved only if it has at least one step your checked webs don’t have yet, marked “New step.” The whole path is then saved, including any steps that already existed.</p>
+  <p>Push also keeps a log. Every song you searched for gets a dated entry each time you push it, even if every step already exists. So does the song a new branch starts from, when you chose it from the web and then left its existing paths. Pasted songs and other songs you reach by exploring aren’t logged. The log is under Manage for each web in the Webs tab.</p>
 
   <h3>Understand the web</h3>
   <ul>
@@ -151,13 +152,18 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
 
   <h3>Combine webs and send files</h3>
   <p>When you check several webs, the songs they share join their paths together in Explore and Visualization. Push still saves to only one of them, which you choose in the Webs tab.</p>
-  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, and paths, and the dates they were pushed and exported. To open one someone sent you, use Upload webs. To send several webs without combining them, export a bundle in the Webs tab.</p>
+  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, paths, and push log, and the dates they were pushed and exported. To open one someone sent you, use Upload webs. To send several webs without combining them, export a bundle in the Webs tab.</p>
 
   <div data-online>
   <h3>Shared webs</h3>
   <p>A shared web works like a group chat, with paths as the messages. Start one in the Webs tab and send someone a link. A view link lets them explore. An adding link also lets them push. The first time you open someone’s link, you choose a name and color. There’s no account.</p>
   <p>While you’re online, Explore and Visualization show only the shared web, and Push saves only there. Visualization shows who’s here, which song each person is on, and new paths as they’re pushed. Your own webs come back when you go offline. Shared webs you’ve joined stay listed in the Webs tab, so you can go back online in them any time.</p>
   <p>You can remove a path you pushed, for everyone. You can hide other people’s paths on your own device. If you lose your connection, your pushes wait and are sent when it returns.</p>
+
+  <h3>Check who someone is</h3>
+  <p>Anyone can use any name in a shared web. To be sure someone is the same person you know, use Keys in the Webs tab. You send them a check code, they send back a proof, and the site tells you whether it’s valid. A ✓ then appears beside their name, on your device only.</p>
+  <p>Keys lists every key on this device. A personal key works in any shared web, and a web key works only in one. You can have several of each, and checks work the same way with both. Go takes you to the web a key leads to, after asking you to go online. If it leads to several, you choose one. All your keys share one name and color.</p>
+  <p>If you start a web, you can include your key’s ID in its invites, so people can check that it was you.</p>
   </div>
 
   <h3>Where your data lives</h3>
@@ -173,14 +179,15 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
     <li><strong>What relays see:</strong> your IP address, when you’re active, and which shared web’s public ID you’re using. Songs, names, and paths are encrypted, so relays can’t read them. A VPN hides your IP address from relays.</li>
     <li><strong>Links are keys.</strong> Anyone who gets a link can use it or pass it on, and it can’t be taken back. Someone with an adding link could also fill the web with junk or ask relays to delete messages. To shut someone out, start a new shared web and invite everyone else.</li>
     <li><strong>Removing isn’t erasing.</strong> A removed path disappears for everyone, but someone may already have copied or exported it.</li>
-    <li><strong>Your identity is a secret key in this browser.</strong> Every push is signed with it, so nobody can push in your name. Your backup code contains the key, so keep it private, like a password. Without the code, clearing site data means you can’t remove your earlier pushes.</li>
-    <li><strong>Names aren’t verified.</strong> Anyone can choose any name, so invite people somewhere you already know them.</li>
+    <li><strong>Your identity is a secret key in this browser.</strong> Every push is signed with it, so nobody without the key can push as you. A backup code contains the key, so keep it private, like a password. A web key’s code also opens its web. If you remove a key or clear site data without the code, you can’t remove what you pushed with it.</li>
+    <li><strong>A web key separates your identities.</strong> It can’t be matched to your personal key by people in the web. The same name, or relays seeing the same IP address, could still connect them.</li>
+    <li><strong>Nobody vouches for identities.</strong> There’s no list or authority. A valid proof shows that someone holds a key, not their real name. They could also pass your code to the real holder, so send codes somewhere you already know the person. An invite’s starter ID can be changed by anyone passing the link on, so check it.</li>
   </ul>
   <p>The technical version: relays are public <a href="https://github.com/nostr-protocol/nips/blob/master/01.md" target="_blank" rel="noopener">Nostr</a> servers reached over encrypted WebSockets. Messages are encrypted with AES-256-GCM and signed with Schnorr signatures, using keys made on your device. The web’s reading key is in the part of the link after #, which browsers don’t send to websites, and the site takes it out of the address bar when the link opens. This code hasn’t had an outside security review, so don’t use shared webs for sensitive information.</p>
   </div>
 
   <h3>Open source</h3>
-  <p>The code for <span data-name></span> is free to use, change, and share under the MIT License. <a id="source" target="_blank" rel="noopener" hidden></a></p>
+  <p>The code for <span data-name></span> is free to use, change, and share under the MIT License. It follows the open protocol <span id="protocol"></span>. <a id="source" target="_blank" rel="noopener" hidden></a></p>
 </article></div>
 </main>
 <footer class="strip"><p class="site-url" id="siteUrl"></p><a class="profile" id="profile" target="_blank" rel="noopener" hidden></a></footer>
