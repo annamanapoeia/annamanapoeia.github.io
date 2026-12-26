@@ -100,8 +100,8 @@
     var ev = await outer(outerKey, kind, kind === LIVE ? [['t', room.id]] : [], b64(join(iv, new Uint8Array(data))));
     return { ev: ev, msg: check(room, JSON.parse(m), hex(hash), ev) };
   }
-  async function outer(k, kind, tags, content) {
-    var ev = { pubkey: pubOf(k), created_at: Math.floor(Date.now() / 1000), kind: kind, tags: tags, content: content }, h = await eventHash(ev);
+  async function outer(k, kind, tags, content, after) {
+    var ev = { pubkey: pubOf(k), created_at: Math.max(Math.floor(Date.now() / 1000), (after || 0) + 1), kind: kind, tags: tags, content: content }, h = await eventHash(ev);
     ev.id = hex(h); ev.sig = await sign(h, k); return ev;
   }
   function eventHash(e) { return sha(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])); }
@@ -150,6 +150,92 @@
     });
     if (cur.length) out.push(cur);
     return out;
+  }
+
+  /* ---------- public listings ----------
+     A listing is a public, unencrypted entry on the relays, filed under one site's directory name (its address).
+     It holds a shared web's link, so anyone can open that web. Relays keep only the newest version of each.
+     - "proof" is signed with the web's adding key, so only someone who can push to a web can list it
+     - "by" and "sig" are optional, and show which personal or web key listed it
+     - the entry itself is signed with a listing key made from the lister's key, so only they can change or remove it */
+  var LISTING = 38463, MAX_LISTINGS = 2000;
+  function boardTag(site) { return 'ob-hypnosphere:' + site; }
+  function listingHash(what, site, web, pub, id) { return sha('orions-belt:' + what + ':v1:' + [site, web, pub].concat(id || []).join(':')); }
+  async function listingKey(site, web, key) { return hex(await sha('orions-belt:listing-key:v1:' + site + ':' + web + ':' + key)); }
+  function tagList(x) {
+    var seen = new Set();
+    return (Array.isArray(x) ? x : String(x || '').split(/[,\n]/)).map(function (t) { return line(t, 60).replace(/^#+\s*/, '').slice(0, 24).trim().toLowerCase(); }).filter(function (t) { return t && !seen.has(t) && seen.add(t); }).slice(0, 8);
+  }
+  // info: { name, about, tags, canAdd }. as: { key, room } to show who listed it, or null. old: the version this replaces.
+  async function makeListing(site, room, info, key, as, old) {
+    await ready(); var pub = pubOf(key), name = line(info.name, 80), c = { v: 1, name: name, about: line(info.about, 300), tags: tagList(info.tags), link: invite(Object.assign({}, room, { name: name }), !!info.canAdd) };
+    c.proof = await sign(await listingHash('listing', site, room.id, pub), room.add);
+    if (as) { c.by = await idOf(pubOf(as.key), as.room); c.sig = await sign(await listingHash('listed-by', site, room.id, pub, c.by), as.key); }
+    return outer(key, LISTING, [['d', room.id], ['t', boardTag(site)]], JSON.stringify(c), old && old.created_at);
+  }
+  // An empty entry replaces the old one, so it's gone from every relay that gets it.
+  async function dropListing(site, web, key, old) { await ready(); return outer(key, LISTING, [['d', web], ['t', boardTag(site)]], '', old && old.created_at); }
+  function tagOf(ev, n) { var t = ev.tags.find(function (x) { return Array.isArray(x) && x[0] === n; }); return t && typeof t[1] === 'string' ? t[1] : ''; }
+  function listingAt(ev) { return ev.pubkey + ':' + tagOf(ev, 'd'); }
+  // Everything is checked, and only the expected fields are kept. Null for anything that isn't exactly right.
+  async function readListing(site, ev) {
+    try {
+      var web = tagOf(ev, 'd');
+      if (ev.kind !== LISTING || typeof ev.content !== 'string' || ev.content.length > 6000 || !/^[0-9a-f]{64}$/.test(ev.pubkey) || !/^[0-9a-f]{128}$/.test(ev.sig) || !/^[0-9a-f]{64}$/.test(web) || !Number.isInteger(ev.created_at) || ev.created_at > Date.now() / 1000 + 900) return null;
+      if (!ev.tags.some(function (t) { return t[0] === 't' && t[1] === boardTag(site); })) return null;
+      var h = await eventHash(ev); if (hex(h) !== ev.id || !await verify(ev.sig, h, ev.pubkey)) return null;
+      var o = { id: listingAt(ev), pub: ev.pubkey, web: web, at: ev.created_at * 1000 }; if (!ev.content) return Object.assign(o, { gone: true });
+      var c = JSON.parse(ev.content), r = c.v === 1 && typeof c.link === 'string' && readInvite('#join=' + c.link);
+      if (!r || r.id !== web || !await verify(c.proof, await listingHash('listing', site, web, ev.pubkey), web)) return null;
+      Object.assign(o, { name: line(c.name, 80), about: line(c.about, 300), tags: tagList(Array.isArray(c.tags) ? c.tags : []), canAdd: !!r.add, room: r, by: '' }); if (!o.name) return null; r.name = o.name;
+      if (c.by) { var who = await readId(c.by); if (who && who.id === c.by && await inWeb(who, web) && await verify(c.sig, await listingHash('listed-by', site, web, ev.pubkey, c.by), who.key)) o.by = who.id; }
+      return o;
+    } catch (e) { return null; }
+  }
+  // Sends one entry and disconnects. Resolves to how many relays took it.
+  function post(relays, ev) {
+    return Promise.all(relays.map(function (url) {
+      return new Promise(function (ok) {
+        var ws, t = setTimeout(end, 9000, 0); function end(n) { clearTimeout(t); try { ws.close(); } catch (e) { /* never opened */ } ok(n); }
+        try { ws = new WebSocket(url); } catch (e) { return end(0); }
+        ws.onopen = function () { ws.send(JSON.stringify(['EVENT', ev])); }; ws.onerror = ws.onclose = function () { end(0); };
+        ws.onmessage = function (e) { try { var m = JSON.parse(e.data); if (m[0] === 'OK' && m[1] === ev.id) end(m[2] === true || /^duplicate/.test(m[3]) ? 1 : 0); } catch (x) { /* not a relay message */ } };
+      });
+    })).then(function (n) { return n.reduce(function (a, b) { return a + b; }, 0); });
+  }
+  // Reads a site's listings and keeps watching for changes until close(). "own" is this device's entries, sent again to relays that lost them.
+  function board(site, relays, own, changed) {
+    var items = new Map(), best = new Map(), closed = false, queue = Promise.resolve(), links = relays.map(function (url) {
+      var r = { done: false, failed: false }, have = new Map(), n = 0, count = 0, fresh = 0, oldest = Infinity, ws;
+      function ask() { count = fresh = 0; var f = { kinds: [LISTING], '#t': [boardTag(site)], limit: 500 }; if (n) f.until = oldest; ws.send(JSON.stringify(['REQ', 'list' + n, f])); }
+      function finish(bad) { if (r.done) return; r.done = true; r.failed = !!bad; queue = queue.then(changed); }
+      try { ws = new WebSocket(url); } catch (e) { r.done = r.failed = true; return r; }
+      var late = setTimeout(finish, 12000, true);
+      ws.onopen = ask; ws.onclose = function () { clearTimeout(late); if (!closed) finish(true); };
+      ws.onmessage = function (e) {
+        if (closed || typeof e.data !== 'string' || e.data.length > 12000) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m[0] === 'EVENT' && m[2] && Array.isArray(m[2].tags)) {
+          var ev = m[2], k = listingAt(ev); count++; oldest = Math.min(oldest, ev.created_at); if (!have.has(k)) fresh++;
+          have.set(k, Math.max(have.get(k) || 0, ev.created_at)); queue = queue.then(function () { return take(ev, k); });
+        } else if (m[0] === 'EOSE' && m[1] === 'list' + n) {
+          if (count >= 100 && fresh && n < 4) { if (n) ws.send(JSON.stringify(['CLOSE', 'list' + n])); n++; return ask(); }
+          clearTimeout(late); r.done = true; r.failed = false; queue = queue.then(changed);
+          own.forEach(function (x) { if ((have.get(listingAt(x)) || 0) < x.created_at) ws.send(JSON.stringify(['EVENT', x])); });
+        } else if (m[0] === 'CLOSED') { clearTimeout(late); finish(true); }
+      };
+      r.close = function () { clearTimeout(late); ws.close(); }; return r;
+    });
+    // Newest version wins, whichever relay it came from.
+    async function take(ev, k) {
+      if (closed || (best.get(k) || 0) >= ev.created_at || (!best.has(k) && best.size >= MAX_LISTINGS)) return;
+      var o = await readListing(site, ev); if (!o || closed) return; best.set(k, ev.created_at); o.ev = ev;
+      if (o.gone) items.delete(k); else items.set(k, o); changed();
+    }
+    return {
+      items: function () { return Array.from(items.values()); }, add: function (ev) { queue = queue.then(function () { return take(ev, listingAt(ev)); }); return queue; },
+      status: function () { return { loading: links.some(function (l) { return !l.done; }), working: links.filter(function (l) { return !l.failed; }).length }; },
+      close: function () { closed = true; links.forEach(function (l) { if (l.close) l.close(); }); }
+    };
   }
 
   /* ---------- this device's copy ---------- */
@@ -293,6 +379,6 @@
     };
   }
 
-  var api = { idOf: idOf, readId: readId, inWeb: inWeb, newCheck: newCheck, readCheck: readCheck, prove: prove, checkProof: checkProof, webCode: webCode, readWebCode: readWebCode, ready: ready, COLORS: COLORS, MAX_PEOPLE: MAX_PEOPLE, LOG: LOG, LIVE: LIVE, newKey: newKey, pubOf: pubOf, newRoom: newRoom, invite: invite, readInvite: readInvite, backupCode: backupCode, readBackup: readBackup, line: line, seal: seal, unseal: unseal, batches: batches, store: store, tune: tune };
+  var api = { LISTING: LISTING, listingKey: listingKey, makeListing: makeListing, dropListing: dropListing, readListing: readListing, tagList: tagList, post: post, board: board, idOf: idOf, readId: readId, inWeb: inWeb, newCheck: newCheck, readCheck: readCheck, prove: prove, checkProof: checkProof, webCode: webCode, readWebCode: readWebCode, ready: ready, COLORS: COLORS, MAX_PEOPLE: MAX_PEOPLE, LOG: LOG, LIVE: LIVE, newKey: newKey, pubOf: pubOf, newRoom: newRoom, invite: invite, readInvite: readInvite, backupCode: backupCode, readBackup: readBackup, line: line, seal: seal, unseal: unseal, batches: batches, store: store, tune: tune };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Net = api;
 })(typeof self !== 'undefined' ? self : this);

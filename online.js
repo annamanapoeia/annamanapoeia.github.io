@@ -4,6 +4,7 @@
   var C = window.Core, N = window.Net, SITE = window.SITE, cfg = SITE.online || {}, relays = cfg.relays || [];
   var KEY = 'orions-belt:online', names = Object.keys(cfg.people || {}), colors = names.map(function (n) { return cfg.people[n]; });
   var enabled = relays.length > 0 && colors.length > 0 && !!window.indexedDB && !!(window.crypto && crypto.subtle);
+  var site = String(cfg.directory || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, ''), listed = enabled && !!site; // Where public listings are filed
   var A = null, el = null, db = N.store(), saved = load(), room = null, link = null, sure = new Map(), turn = 0, cache = null, vizRef = null, incoming = '';
 
   // An invite link holds a key, so it leaves the address bar before anything else reads the address.
@@ -29,7 +30,7 @@
     }
     return s;
   }
-  function save() { if (!enabled || (!saved.me && !saved.webs.length && !saved.keys.length && !saved.known && !saved.check)) return; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { A.notice('This browser isn’t saving your shared webs. Keep their invite links.'); } }
+  function save() { if (!enabled || (!saved.me && !saved.webs.length && !saved.keys.length && !saved.known && !saved.check && !saved.browse)) return; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { A.notice('This browser isn’t saving your shared webs. Keep their invite links.'); } }
   window.addEventListener('storage', function (e) {
     if (e.key !== KEY) return; var now = load();
     // The web that's open here keeps its own unfinished path.
@@ -128,8 +129,8 @@
     A.notice('You now use ' + k.label + ' in ' + r.name + '.');
   }
   // Goes online in a web, asking first for whatever is missing. "k" is a key to use there, and "ask" always asks.
-  function enter(r, k, ask) {
-    var p = saved.me && saved.me.name ? null : person(), pick = k || keyFor(r) ? null : keyPick(r), go = function () { if (k) r.as = k.key; save(); A.close(); return tune(r).then(function (ok) { if (ok && ask) A.show('viz'); }).catch(failed); };
+  function enter(r, k, ask, see) {
+    var p = saved.me && saved.me.name ? null : person(), pick = k || keyFor(r) ? null : keyPick(r), go = function () { if (k) r.as = k.key; save(); A.close(); return tune(r).then(function (ok) { if (ok && (ask || see)) A.show('viz'); }).catch(failed); };
     if (!p && !pick && !ask) return go();
     A.form('Go online in ' + r.name + '?', [note(k ? 'You’ll use ' + k.label + '.' + (room && room !== r ? ' You’ll leave ' + room.name + '.' : '') : 'Choose how you’ll appear in this web.')].concat(p || [], pick || [], note(PRIVACY)), 'Go online', function () { var m = p && p.use(); if (m) return m; if (pick) pick.use(r); go(); }, ask ? back : null);
   }
@@ -231,6 +232,7 @@
 
   /* ---------- starting, joining, inviting ---------- */
   var PRIVACY = 'While you’re online, people in this web see your name, your color, and the song you’re on. Relays pass on encrypted messages they can’t read, but the companies and people running them can see your IP address. Other people in the web can’t.';
+  var OPEN = 'Anyone can join a public web, so anyone may see these while you’re in it, and the paths you push stay visible.';
   async function start(key) {
     await N.ready();
     var f = A.field('Name', '', 80), p = person(), own = A.webs().filter(function (w) { return w.paths.length; });
@@ -250,22 +252,23 @@
     var f = A.field('Invite link', '', 3000);
     A.form('Join a shared web', [f, note('Paste a link someone sent you. You’ll see what it is before going online.')], 'Continue', function () { if (!/#join=/.test(f.input.value)) return 'That isn’t an invite link.'; incoming = f.input.value.trim(); openInvite(); });
   }
-  async function openInvite() {
+  // "open" is true for a web from the Public tab.
+  async function openInvite(open) {
     var text = incoming; incoming = ''; if (!text) return; if (!document.getElementById('dlg').open) joinAs = null;
     if (!enabled) return A.notice('Shared webs aren’t available here.');
     var r; try { await N.ready(); r = N.readInvite(text); } catch (e) { return A.notice('The invite couldn’t be opened. Check your connection and open the link again.'); }
     if (!r) return A.notice('This invite link is incomplete. Ask for it again.');
     var have = saved.webs.find(function (x) { return x.id === r.id; }), p = person(), k = have && keyFor(have) ? null : keyPick(have, joinAs), from = starter(have || r), can = !!(r.add || (have && have.add));
     var isNew = !saved.me || !saved.me.name, steps = isNew ? [
-      { node: el('div', { className: 'intro' }, el('h3', { textContent: 'You’ve been invited to a shared web' }), el('p', { textContent: document.title.replace(/'/g, '’') + ' maps how songs lead to other songs. In a shared web, a group builds one map together. ' + (can ? 'You can explore this one and push paths to it.' : 'This link lets you explore it, but not push to it.') }), from) },
-      { node: el('div', { className: 'intro' }, el('h3', { textContent: 'Create your identity' }), el('p', { textContent: 'Choose a name and color. There’s no account, email, or password.' })) }, p, ...(k ? [k] : []),
+      { node: el('div', { className: 'intro' }, el('h3', { textContent: open ? 'A public shared web' : 'You’ve been invited to a shared web' }), el('p', { textContent: document.title.replace(/'/g, '’') + ' maps how songs lead to other songs. In a shared web, a group builds one map together. ' + (can ? 'You can explore this one and push paths to it.' : 'This link lets you explore it, but not push to it.') }), from) },
+      { node: el('div', { className: 'intro' }, el('h3', { textContent: 'Create your identity' }), el('p', { textContent: 'Choose a name and color. There’s no account, email, or password.' + (open ? ' ' + OPEN : '') })) }, p, ...(k ? [k] : []),
       { node: el('div', { className: 'intro' }, el('h3', { textContent: 'Privacy and security' }), el('p', { textContent: 'People in this web see your name, color, current song, and the paths you push. They can’t see your IP address. Messages are encrypted, but whoever runs the relays that carry them can see your IP address.' }),
         el('p', { textContent: 'Your identity is a random secret key kept only in this browser. To keep it if you change devices, save its backup code from Keys in the Webs tab. A key only for this web can’t be matched to you in other webs, though your name might be.' }),
         el('p', { textContent: 'Nothing connects until you select the button below.' })) }
     ] : null;
-    A.form(have ? have.name : r.name, steps || [note(can ? 'This is a shared web. You can explore it and push paths to it.' : 'This is a shared web. This link lets you explore it, but not push to it.'), ...(from ? [{ node: from }] : []), p, ...(k ? [k] : []), note(PRIVACY)], isNew ? 'Create identity and go online' : 'Go online', function () {
+    A.form(have ? have.name : r.name, steps || [note(can ? 'This is a shared web. You can explore it and push paths to it.' : 'This is a shared web. This link lets you explore it, but not push to it.'), ...(from ? [{ node: from }] : []), p, ...(k ? [k] : []), ...(open ? [note(OPEN)] : []), note(PRIVACY)], isNew ? 'Create identity and go online' : 'Go online', function () {
       var m = p.use(); if (m) return m;
-      if (have) { if (r.add) have.add = r.add; have.read = r.read; have.owner = have.owner || r.owner; } else { have = Object.assign(r, { hidden: [], draft: [] }); saved.webs.push(have); }
+      if (have) { if (r.add) have.add = r.add; if (!open) have.read = r.read; have.owner = have.owner || r.owner; } else { have = Object.assign(r, { hidden: [], draft: [] }); saved.webs.push(have); }
       if (k) k.use(have);
       save(); A.close(); tune(have).then(function (ok) { if (ok) A.show('viz'); }).catch(failed);
     });
@@ -286,10 +289,11 @@
       el('button', { className: 'sec', textContent: 'Change key', on: function () {
         N.ready().then(function () { var k = keyPick(r); A.form('Change your key in ' + r.name, [note('With another key, you’re a different person to everyone else. You can’t remove paths you pushed with the old one unless you change back.'), k], 'Use this key', function () { var was = r.as, x = k.use(r); r.as = was; if (x.key === was) return 'You already use this key here.'; useKey(r, x).catch(failed); }, function () { manage(r); }); }).catch(failed);
       } }),
+      listed && r.add ? el('button', { className: 'sec', textContent: isUp(r) ? 'Edit public listing' : 'List publicly', on: function () { N.ready().then(function () { listBox(r, function () { manage(r); }); }).catch(failed); } }) : null,
       room === r && view().log.length ? el('button', { className: 'sec', textContent: 'Push log, ' + view().log.length.toLocaleString(), on: function () { A.logDialog(view(), function () { manage(r); }); } }) : null,
       r.hidden.length ? el('button', { className: 'sec', textContent: 'Show ' + A.plural(r.hidden.length, 'hidden path'), on: function () { r.hidden = []; cache = null; A.commit(); A.close(); } }) : null,
       el('button', { className: 'sec danger', textContent: 'Leave web', on: function () {
-        A.confirmBox('Leave ' + r.name + '?', 'This removes the web and any keys made only for it from this device. What you pushed stays for everyone else. You’ll need an invite link to come back.', 'Leave web', function () {
+        A.confirmBox('Leave ' + r.name + '?', 'This removes the web and any keys made only for it from this device. What you pushed stays for everyone else. ' + (isUp(r) ? 'So does its public listing, unless you remove that first. ' : '') + 'You’ll need an invite link to come back.', 'Leave web', function () {
           if (room === r) stop(); saved.webs = saved.webs.filter(function (x) { return x.id !== r.id; }); saved.keys = saved.keys.filter(function (k) { if (k.webs) k.webs = k.webs.filter(function (x) { return x !== r.id; }); return k.room !== r.id; }); if (!saved.webs.length) save(); db.clear(r.id).catch(function () {});
           try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* reported by save */ }
         }, function () { manage(r); }, A.close);
@@ -313,6 +317,108 @@
     })));
     kids.push(el('div', { className: 'btns me' }, saved.me ? el('span', {}, dot(color(saved.me.color)), saved.me.name) : null, saved.me ? el('button', { id: 'o-me', className: 'text', textContent: 'Change', 'aria-label': 'Change your name and color', on: function () { N.ready().then(editMe); } }) : null, el('button', { id: 'o-keys', className: 'text', textContent: 'Keys', on: back })));
     return kids;
+  }
+
+  /* ---------- Public tab: webs anyone can find and join ----------
+     Listings live on the relays, filed under this site's directory name. The tab connects only after it's asked to, and disconnects when it's left. */
+  var board = null, pub = null, SHOW = 30, shown = SHOW, opening = 0;
+  function isUp(r) { return !!(r.listing && r.listing.ev && r.listing.ev.content); }
+  function mineOf(l) { return saved.webs.find(function (r) { return r.id === l.web && r.listing && r.listing.pub === l.pub; }); }
+  async function openPublic() {
+    if (!listed || board || !saved.browse) return publicTab(); var turn = ++opening; publicTab();
+    try { await N.ready(); } catch (e) { return failed(e); }
+    // A key restored on another device can manage the listings it made.
+    var could = new Map(); for (var r of saved.webs) if (r.add && !r.listing) for (var k of saved.keys) { var s = await N.listingKey(site, r.id, k.key); could.set(N.pubOf(s) + ':' + r.id, { r: r, key: s }); }
+    if (turn !== opening || board) return; var wait = 0;
+    var b = board = N.board(site, relays, saved.webs.map(function (r) { return r.listing && r.listing.ev; }).filter(Boolean), function () {
+      if (board !== b || wait) return; wait = setTimeout(function () {
+        wait = 0; if (board !== b) return;
+        b.items().forEach(function (l) { var m = could.get(l.id), r = mineOf(l); if (m && !m.r.listing) { m.r.listing = { key: m.key, pub: l.pub, ev: l.ev }; save(); } else if (r && r.listing.ev.created_at < l.ev.created_at) { r.listing.ev = l.ev; save(); } });
+        publicTab();
+      }, 150);
+    });
+    publicTab();
+  }
+  function closePublic() { opening++; if (board) { board.close(); board = null; } }
+  function publicTab() {
+    var body = document.getElementById('publicBody'); if (!listed || !body || !el) return;
+    if (!saved.browse) {
+      pub = null; body.replaceChildren(el('h2', { textContent: 'Public webs' }), el('p', { textContent: 'Shared webs that anyone can find and join. You can search them, or list one of yours.' }),
+        el('p', { className: 'muted', textContent: 'The list is kept on public relays, filed under ' + site + '. Opening it connects you to those relays, and whoever runs them can see your IP address. The people who listed the webs can’t.' }),
+        el('div', { className: 'btns' }, el('button', { id: 'p-open', className: 'primary', textContent: 'Show public webs', on: function () { saved.browse = true; save(); openPublic(); } })));
+      return;
+    }
+    if (!pub) {
+      pub = { q: el('input', { type: 'search', id: 'p-q', placeholder: 'Name or tag', autocomplete: 'off', enterKeyHint: 'search' }), can: el('select', { id: 'p-can' }, el('option', { value: '', textContent: 'All webs' }), el('option', { value: 'a', textContent: 'Anyone can push' }), el('option', { value: 'v', textContent: 'View only' })),
+        say: el('p', { className: 'muted', role: 'status' }), list: el('ul', { className: 'items listings' }), end: el('div', { className: 'btns' }) };
+      pub.q.oninput = pub.can.onchange = function () { shown = SHOW; publicTab(); };
+      body.replaceChildren(el('h2', { textContent: 'Public webs' }), el('p', { className: 'muted', textContent: 'Shared webs that anyone can find and join. Anyone can list one, and nobody reviews them.' }),
+        el('div', { className: 'finder' }, el('label', {}, 'Search', pub.q), el('label', {}, 'Show', pub.can)), el('div', { className: 'btns' }, el('button', { id: 'p-list', className: 'sec', textContent: 'List a web', on: function () { N.ready().then(function () { chooseWeb(); }).catch(failed); } })), pub.say, pub.list, pub.end);
+    }
+    var hide = saved.hide || [], ban = cfg.blocked || [], every = board ? board.items().filter(function (l) { return ban.indexOf(l.web) < 0; }) : [], all = every.filter(function (l) { return hide.indexOf(l.id) < 0; });
+    var hits = C.searchListings(all.filter(function (l) { return !pub.can.value || l.canAdd === (pub.can.value === 'a'); }), pub.q.value), s = board ? board.status() : { loading: true, working: 1 };
+    pub.say.textContent = hits.length ? (hits.length === all.length ? A.plural(all.length, 'public web') : hits.length + ' of ' + all.length + ' public webs') + (s.loading ? ', still loading…' : '') : s.loading ? 'Loading…' : !s.working ? 'The relays can’t be reached right now.' : all.length ? 'No public webs match.' : 'No public webs yet.';
+    // Rows that haven't changed stay in place, so a tap still lands while others load.
+    var old = new Map(Array.from(pub.list.children).map(function (n) { return [n.dataset.id, n]; }));
+    hits.slice(0, shown).forEach(function (l, i) {
+      var have = saved.webs.find(function (r) { return r.id === l.web; }), state = [l.ev.id, have ? (have.add ? 2 : 1) : 0, have && have === room, !!mineOf(l), who(l)].join('|'), n = old.get(l.id); old.delete(l.id);
+      if (!n || n.dataset.state !== state) { var x = card(l, have); x.dataset.id = l.id; x.dataset.state = state; if (n) n.replaceWith(x); n = x; }
+      if (pub.list.children[i] !== n) pub.list.insertBefore(n, pub.list.children[i] || null);
+    });
+    old.forEach(function (n) { n.remove(); });
+    var away = every.length - all.length;
+    pub.end.replaceChildren(...[hits.length > shown ? el('button', { className: 'sec', textContent: 'Show more, ' + (hits.length - shown) + ' left', on: function () { shown += SHOW; publicTab(); } }) : null,
+      !s.loading && !s.working ? el('button', { className: 'sec', textContent: 'Try again', on: function () { closePublic(); openPublic(); } }) : null,
+      away ? el('button', { className: 'text', textContent: 'Show ' + A.plural(away, 'hidden listing'), on: function () { delete saved.hide; save(); publicTab(); } }) : null].filter(Boolean));
+  }
+  function who(l) {
+    if (mineOf(l)) return 'Listed by you' + (l.by ? ', showing your key' : ''); if (!l.by) return 'Listed without a key';
+    var k = (saved.known || []).find(function (x) { return x.id === l.by; }); return k ? 'Listed by ' + k.label + ' ✓' : 'Listed by ' + l.by.slice(0, 14) + '…';
+  }
+  function card(l, have) {
+    return el('li', {}, el('div', { className: 'listing' }, el('h3', { textContent: l.name }), el('p', { className: 'muted small', textContent: (l.canAdd ? 'Anyone can push' : 'View only') + ' · ' + who(l) }),
+      l.about ? el('p', { className: 'about', textContent: l.about }) : null,
+      l.tags.length ? el('div', { className: 'tags' }, ...l.tags.map(function (t) { return el('button', { className: 'tagged', textContent: '#' + t, 'aria-label': 'Search for the tag ' + t, on: function () { pub.q.value = '#' + t; shown = SHOW; publicTab(); document.getElementById('publicView').scrollTop = 0; } }); })) : null,
+      el('div', { className: 'btns' }, ...joins(l, have), mineOf(l) ? el('button', { className: 'sec', textContent: 'Edit listing', 'aria-label': 'Edit listing for ' + l.name, on: function () { N.ready().then(function () { listBox(mineOf(l)); }).catch(failed); } }) : null, el('button', { className: 'text', textContent: 'Details', 'aria-label': 'Details of ' + l.name, on: function () { details(l); } }))));
+  }
+  // A web you're already in just opens. Otherwise each way in gets its own button.
+  function joins(l, have) {
+    var go = function (text, cls, canAdd) { return el('button', { className: cls, textContent: text, 'aria-label': text + ', ' + l.name, on: function () { incoming = '#join=' + N.invite(l.room, canAdd); openInvite(true).catch(failed); } }); };
+    if (have && (have.add || !l.canAdd)) return [el('button', { className: 'primary', textContent: have === room ? 'Open' : 'Go online', 'aria-label': (have === room ? 'Open ' : 'Go online in ') + l.name, on: function () { if (have === room) { A.close(); return A.show('viz'); } N.ready().then(function () { enter(have, null, false, true); }).catch(failed); } })];
+    return [l.canAdd ? go('Join to push', 'primary', true) : null, have ? null : go(l.canAdd ? 'View only' : 'Join to view', l.canAdd ? 'sec' : 'primary', false)].filter(Boolean);
+  }
+  function details(l) {
+    A.open(l.name, [el('p', { textContent: (l.canAdd ? 'Anyone can push to this web.' : 'This listing lets people view the web, but not push.') + ' Listed ' + A.stamp(l.at) + '.' }), l.about ? el('p', { className: 'about', textContent: l.about }) : null,
+      l.by ? copyRow('Listed by this key', l.by, 'Copy ID') : el('p', { textContent: 'Whoever listed this chose not to show a key.' }),
+      l.by ? el('p', { textContent: 'The listing is signed by this key. That doesn’t say who holds it. To find out, send them a check code from Keys in the Webs tab.' }) : null, copyRow('Web ID', l.web, 'Copy ID'),
+      el('div', { className: 'btns' }, ...joins(l, saved.webs.find(function (r) { return r.id === l.web; })), mineOf(l) ? null : el('button', { className: 'sec', textContent: 'Hide on this device', on: function () { saved.hide = (saved.hide || []).concat(l.id); save(); A.close(); publicTab(); } }))]);
+  }
+  function chooseWeb() {
+    var can = saved.webs.filter(function (r) { return r.add; });
+    A.open('List a web', [el('p', { textContent: can.length ? 'Choose a shared web you can push to.' : 'Only shared webs you can push to can be listed. Start one first, empty or from a copy of one of your webs.' }),
+      can.length ? el('ul', { className: 'items' }, ...can.map(function (r) { return el('li', {}, el('span', { className: 'song' }, el('b', { textContent: r.name }), el('span', { textContent: isUp(r) ? 'Listed' : 'Not listed by you' })), el('button', { className: 'text', textContent: isUp(r) ? 'Edit' : 'Choose', 'aria-label': (isUp(r) ? 'Edit ' : 'Choose ') + r.name, on: function () { listBox(r, chooseWeb); } })); })) : null,
+      el('div', { className: 'btns' }, el('button', { className: can.length ? 'sec' : 'primary', textContent: 'Start a shared web', on: function () { start().catch(failed); } }))]);
+  }
+  async function listBox(r, back) {
+    var was = isUp(r) ? await N.readListing(site, r.listing.ev) : null, f = A.field('Name', was ? was.name : r.name, 80), about = el('textarea', { className: 'about-in', rows: 4, maxLength: 300, value: was ? was.about : '' }), tags = A.field('Tags, separated by commas', was ? was.tags.join(', ') : '', 220);
+    var can = el('select', {}, el('option', { value: 'v', textContent: 'View only' }), el('option', { value: 'a', textContent: 'View and push', selected: !!(was && was.canAdd) }));
+    var keys = saved.keys.filter(function (k) { return !k.room || k.room === r.id; }), ids = await Promise.all(keys.map(idFor)), as = el('select', {}, el('option', { value: '', textContent: 'Don’t show a key' }), ...keys.map(function (k, i) { return el('option', { value: String(i), textContent: k.label, selected: !!(was && was.by === ids[i]) }); }));
+    A.form(was ? 'Edit public listing' : 'List ' + r.name + ' publicly', [f, { node: el('label', {}, 'Description', about) }, tags, { node: el('label', {}, 'What anyone can do', can) }, { node: el('label', {}, 'Show who listed it', as) },
+      note('A shown key lets people check that it’s yours. A personal key is the same everywhere you use it, so it can connect this listing to you in other webs. A web key can’t.'),
+      note('Listing publishes the web’s link. Anyone can then see its songs, its paths, and who’s online. With “View and push,” strangers can add anything, up to the web’s limit. You can remove the listing, but not take back the link from people who already have it.'),
+      ...(was ? [{ node: el('div', { className: 'btns' }, el('button', { type: 'button', className: 'sec danger', textContent: 'Remove listing', on: function () { A.confirmBox('Remove this listing?', r.name + ' leaves the Public tab. The web itself stays, and people who already have its link can still use it.', 'Remove listing', function () { send(r, r.listing.key, null).catch(failed); }, function () { listBox(r, back); }, A.close); } })) }] : [])],
+    was ? 'Save listing' : 'List publicly', function () {
+      if (!N.line(f.input.value, 80)) return 'Enter a name.'; var k = as.value === '' ? null : keys[+as.value], mine = keyFor(r), info = { name: f.input.value, about: about.value, tags: N.tagList(tags.input.value), canAdd: can.value === 'a' };
+      A.close(); (async function () { await send(r, r.listing ? r.listing.key : mine ? await N.listingKey(site, r.id, mine.key) : N.newKey(), info, k); })().catch(failed);
+    }, back);
+  }
+  // Publishes a listing, or removes it when "info" is null. Saved here only once a relay has taken it.
+  async function send(r, key, info, as) {
+    A.notice(info ? 'Listing ' + r.name + '…' : 'Removing the listing…'); var old = r.listing && r.listing.ev;
+    var ev = info ? await N.makeListing(site, r, info, key, as && { key: as.key, room: as.room }, old) : await N.dropListing(site, r.id, key, old);
+    var n = await N.post(relays, ev); if (!n) return A.notice('No relay accepted that, so nothing changed. Check your connection and try again.');
+    r.listing = { key: key, pub: ev.pubkey, ev: ev }; saved.browse = true; save();
+    A.show('public'); if (board) await board.add(ev); publicTab(); A.notice(info ? N.line(info.name, 80) + ' is listed. Anyone can find it in Public.' : 'The listing was removed.');
   }
 
   /* ---------- Visualization, only while online ---------- */
@@ -397,7 +503,7 @@
   }
   function pathList(paths, v, inBox) {
     return el('ul', { className: 'items pushes' }, ...paths.map(function (p) {
-      var again = p.again.filter(function (x) { return x.by === link.id; }), mine = p.by === link.id || again.length > 0, times = p.again.length + 1, first = v.songs[p.songs[0]].title, last = v.songs[p.songs[p.songs.length - 1]].title;
+      var again = p.again.filter(function (x) { return x.by === link.id; }), mine = p.by === link.id || again.length > 0, times = p.again.filter(function (x) { return !x.part; }).length + 1, first = v.songs[p.songs[0]].title, last = v.songs[p.songs[p.songs.length - 1]].title;
       return el('li', {}, el('button', { className: 'push-row', 'aria-label': 'Show the path ' + p.who + ' pushed, ' + first + ' to ' + last, on: function () { if (inBox) A.close(); vizRef.select(null); vizRef.reset(); play(p); } }, dot(color(p.color)), el('span', { className: 'song' }, el('b', { textContent: first + ' → ' + last }), el('span', { textContent: (p.by === link.id ? 'You' : p.who + (sure.has(p.by) ? ' ✓' : '')) + ', ' + A.plural(p.songs.length, 'song') + ', ' + (inBox ? A.stamp(p.createdAt) : ago(p.createdAt)) + (times > 1 ? ', pushed ' + times + ' times' : '') }))),
         mine ? el('button', { className: 'text danger', textContent: p.by === link.id ? 'Remove' : 'Remove mine', 'aria-label': 'Remove your path ' + first + ' to ' + last, on: function () { A.confirmBox('Remove this path?', 'It disappears for everyone, along with its push log entries. This can’t be undone.', 'Remove path', function () { link.remove((p.by === link.id ? [p.id] : []).concat(again.map(function (x) { return x.id; }))).then(function () { A.notice('Removed for everyone.'); }).catch(failed); }, A.close, A.close); } })
           : el('button', { className: 'text', textContent: 'Hide', 'aria-label': 'Hide ' + p.who + '’s path ' + first + ' to ' + last, on: function () { var r = room; if (inBox) A.close(); var all = [p.id].concat(p.again.map(function (x) { return x.id; })); r.hidden = r.hidden.concat(all); cache = null; A.commit(); A.notice('Hidden on this device.', 'Undo', function () { r.hidden = r.hidden.filter(function (x) { return all.indexOf(x) < 0; }); cache = null; A.commit(); }); } }));
@@ -409,6 +515,7 @@
   window.addEventListener('offline', function () { if (link) drawStatus(); });
 
   window.Online = {
+    listed: listed, publicTab: publicTab, openPublic: openPublic, closePublic: closePublic,
     init: function (app) { A = app; el = app.el; document.querySelectorAll('[data-online]').forEach(function (n) { n.hidden = !enabled; }); if (incoming) setTimeout(openInvite, 0); },
     on: on, view: view, save: save, snapshot: snapshot, push: push, websTab: websTab, drawViz: drawViz, vizPanel: vizPanel,
     draft: function () { return room.draft; }, setDraft: function (d) { room.draft = d; }, canAdd: function () { return !!room.add; }, short: function () { return 'Online'; },

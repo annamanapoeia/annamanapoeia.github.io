@@ -268,3 +268,17 @@ dialog{border-radius:16px}
 .tick input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent)}
 .prose [data-online]:is(div){display:grid;gap:var(--s4)}
 .d-body .items li{padding-block:var(--s2)}
+
+/* public webs */
+.finder{display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,auto);gap:var(--s3)}
+.listings li{display:block;padding:var(--s4) 0}
+.listing{display:grid;gap:var(--s2);justify-items:start}
+.listing h3{margin:0;overflow-wrap:anywhere}
+.small{font-size:var(--sm)}
+.about{overflow-wrap:anywhere;white-space:normal}
+.listing .about{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.tags{display:flex;flex-wrap:wrap;column-gap:var(--s4)}
+.tagged{padding:0;color:var(--accent);font-size:var(--sm);overflow-wrap:anywhere;text-align:left}
+.tagged:hover{color:var(--highlight)}
+.listing .btns{align-items:center;column-gap:var(--s3)}
+textarea.about-in{height:auto;padding:var(--s3);resize:vertical}

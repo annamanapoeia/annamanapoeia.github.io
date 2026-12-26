@@ -112,6 +112,7 @@
   function render() {
     if (!$('websView').hidden) renderWebs();
     if (!$('vizView').hidden) renderViz();
+    if (!$('publicView').hidden) net.publicTab();
     var w = web(), live = net.on(), on = sources(), to = live ? net.canAdd() && on[0] : target(), d = w.draft, isNew = C.draftSteps(w), pin = d[d.length - 1];
     $('webName').textContent = on.length === 1 ? on[0].name : on.length ? on.length + ' webs' : 'No webs checked';
     $('webCount').textContent = live ? net.short() : plural(Object.keys(w.songs).length, 'song');
@@ -585,11 +586,12 @@
   }
 
   /* ---------- tabs ---------- */
-  var TABS = { explore: 'app', webs: 'websView', viz: 'vizView', info: 'infoView' }, names = Object.keys(TABS);
+  var TABS = { explore: 'app', webs: 'websView', public: 'publicView', viz: 'vizView', info: 'infoView' }; if (!net.listed) { delete TABS.public; $('tab-public').hidden = true; document.querySelectorAll('[data-public]').forEach(function (n) { n.remove(); }); }
+  var names = Object.keys(TABS);
   function show(name, focus) {
     closeSearch(true);
     names.forEach(function (n) { var on = n === name, t = $('tab-' + n); $(TABS[n]).hidden = !on; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
-    render(); if (name === 'info') drawExample();
+    render(); if (name === 'info') drawExample(); if (name === 'public') net.openPublic(); else net.closePublic();
     if (name === 'viz') viz.start(); else if (viz) viz.stop();
   }
   names.forEach(function (n, i) {

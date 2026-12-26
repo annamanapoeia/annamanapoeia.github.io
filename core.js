@@ -3,7 +3,7 @@
   'use strict';
   var FORMAT = 'orions-belt-web', BACKUP = 'orions-belt-backup', VERSION = 1;
   // The protocol: rules, files, shared web messages, and identity keys. Described in README.md. Change it only when those change.
-  var PROTOCOL = 'ob-hypnosphere 1.0';
+  var PROTOCOL = 'ob-hypnosphere 1.1';
   // Files exported under the site's earlier names still open.
   var OLD_WEB = ['hypnosphere-web', 'songpath-web'], OLD_BACKUP = ['hypnosphere-backup', 'songpath-backup'];
   var uid = function (p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
@@ -63,9 +63,15 @@
     web.paths.forEach(function (p) { for (var i = 1; i < p.songs.length; i++) set.add(JSON.stringify([p.songs[i - 1], p.songs[i]])); });
     return set;
   }
+  // Adds a path's steps to "set" and says whether any were new. A path with no new steps is a duplicate route, and is never listed.
+  function addSteps(set, songs) {
+    var n = set.size; for (var i = 1; i < songs.length; i++) set.add(JSON.stringify([songs[i - 1], songs[i]]));
+    return set.size > n;
+  }
+  // Marks each step of the unfinished path that's new. A step taken twice in it is new once.
   function draftSteps(web) {
     var set = stepSet(web);
-    return web.draft.map(function (s, i) { return i > 0 && !set.has(JSON.stringify([web.draft[i - 1].id, s.id])); });
+    return web.draft.map(function (s, i) { return i > 0 && addSteps(set, [web.draft[i - 1].id, s.id]); });
   }
   // Songs that directly follow songId in a pushed path. One way only.
   function branches(web, songId) {
@@ -97,6 +103,15 @@
   function branchStart(view) {
     var i = draftSteps(view).indexOf(true), from = i > 0 && view.draft[i - 1];
     return !from ? null : view.songs[from.id] ? from.id : '';
+  }
+  // Searches public listings by name, description, and tags. Every word has to be in one of them. Best matches come first, then the newest.
+  function searchListings(list, text) {
+    var words = norm(String(text || '').replace(/#/g, ' ')).split(' ').filter(Boolean);
+    return list.map(function (l) {
+      var n = norm(l.name), a = norm(l.about), t = l.tags.map(norm), score = 0;
+      var all = words.every(function (w) { var s = (n.split(' ').indexOf(w) >= 0 ? 6 : n.indexOf(w) >= 0 ? 4 : 0) + (t.indexOf(w) >= 0 ? 5 : t.some(function (x) { return x.indexOf(w) >= 0; }) ? 3 : 0) + (a.indexOf(w) >= 0 ? 1 : 0); score += s; return s > 0; });
+      return all ? { l: l, score: score } : null;
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score || b.l.at - a.l.at; }).map(function (x) { return x.l; });
   }
   function logCounts(web) { var n = new Map(); (web.log || []).forEach(function (x) { n.set(x.song, (n.get(x.song) || 0) + 1); }); return n; }
   function dropSongs(web, ids) {
@@ -174,11 +189,12 @@
       } else { var o = web.songs[keys.get(k)]; o.addedAt = earlier(o.addedAt, date(s.addedAt)); }
       ids.set(s.id, keys.get(k));
     });
+    var steps = new Set();
     d.paths.forEach(function (p, i) {
       if (!p || !Array.isArray(p.songs) || p.songs.length < 2) throw new Error('A path in this file is incomplete.');
       var songs = p.songs.map(function (id) { if (!ids.has(id)) throw new Error('A path in this file uses a song that isn’t included.'); return ids.get(id); });
-      web.paths.push({ id: uid('p'), name: str(p.name, 80) || 'Path ' + (i + 1), createdAt: date(p.createdAt), songs: songs });
-      var m = /^Path (\d+)$/.exec(web.paths[i].name);
+      var name = str(p.name, 80) || 'Path ' + (i + 1), m = /^Path (\d+)$/.exec(name);
+      if (addSteps(steps, songs)) web.paths.push({ id: uid('p'), name: name, createdAt: date(p.createdAt), songs: songs });
       web.nextPath = Math.max(web.nextPath, i + 2, m ? +m[1] + 1 : 0);
     });
     (Array.isArray(d.log) ? d.log : []).forEach(function (x) {
@@ -195,9 +211,9 @@
   }
 
   // View any number of webs as one, without changing them. Songs are keyed by identity.
-  // Every path is kept whole; only exact repeats (same songs, same order) are dropped.
+  // Every path is kept whole, except duplicate routes, whose steps are all in the paths before them.
   function union(webs) {
-    var songs = {}, homes = {}, paths = [], log = [], logged = new Set(), seen = new Set(), names = new Map(), used = new Set();
+    var songs = {}, homes = {}, paths = [], log = [], logged = new Set(), steps = new Set(), names = new Map(), used = new Set();
     webs.forEach(function (w, wi) {
       var ids = {};
       Object.keys(w.songs).forEach(function (id) {
@@ -210,9 +226,8 @@
         ids[id] = k;
       });
       w.paths.forEach(function (p) {
-        var list = p.songs.map(function (id) { return ids[id]; }), sig = JSON.stringify(list);
-        if (seen.has(sig)) return;
-        seen.add(sig);
+        var list = p.songs.map(function (id) { return ids[id]; });
+        if (!addSteps(steps, list)) return;
         if (!names.has(p.name)) names.set(p.name, new Set());
         names.get(p.name).add(wi);
         paths.push({ name: p.name, from: w.name, createdAt: p.createdAt, songs: list });
@@ -252,20 +267,21 @@
   // Only the person who pushed a path can remove it for everyone. "hidden" is this device's own list.
   function roomWeb(messages, name, hidden) {
     var out = { id: 'shared', name: name, keyed: true, songs: {}, paths: [], log: [], draft: [], nextPath: 1 };
-    var gone = new Set(), hide = new Set(hidden || []), who = new Map(), seen = new Map(), counts = new Map();
+    var gone = new Set(), hide = new Set(hidden || []), who = new Map(), seen = new Map(), steps = new Set(), counts = new Map();
     messages = messages.slice().sort(function (a, b) { return a.at - b.at || (a.id < b.id ? -1 : 1); });
     messages.forEach(function (m) { who.set(m.by, { name: m.name, color: m.color }); if (m.type === 'remove') m.ids.forEach(function (i) { gone.add(m.by + i); }); });
     messages.forEach(function (m) {
       if (m.type === 'push') m.paths.forEach(function (p, i) {
-        var id = m.id + ':' + i, n = (counts.get(m.by) || 0) + 1, keys = p.map(songKey), sig = JSON.stringify(keys);
+        var id = m.id + ':' + i, n = (counts.get(m.by) || 0) + 1, keys = p.map(songKey);
         counts.set(m.by, n);
         if (gone.has(m.by + id) || hide.has(id)) return;
         p.forEach(function (s, j) { if (s.log) out.log.push({ song: keys[j], after: j ? keys[j - 1] : '', step: j + 1, how: s.log, at: when(m.at), who: who.get(m.by).name }); });
-        // Exact repeats are logged but listed once. "again" lets the people who pushed them take theirs back.
-        if (seen.has(sig)) { seen.get(sig).again.push({ id: id, by: m.by }); return; }
+        // Duplicate routes are logged but not listed. "again", on the path that had the first step, lets the people who pushed them take theirs back.
+        var first = seen.get(JSON.stringify([keys[0], keys[1]]));
+        if (!addSteps(steps, keys)) { if (first) first.again.push(Object.assign({ id: id, by: m.by }, first.songs.join('\n') === keys.join('\n') ? {} : { part: true })); return; }
         p.forEach(function (s, j) { var k = keys[j], hit = out.songs[k] = out.songs[k] || { id: k, title: s.title, artist: s.artist, album: '', mbid: '', addedAt: when(m.at) }; hit.album = hit.album || s.album; hit.mbid = hit.mbid || s.mbid; });
-        seen.set(sig, { again: [] });
-        out.paths.push({ id: id, again: seen.get(sig).again, name: who.get(m.by).name + ', path ' + n, by: m.by, who: who.get(m.by).name, color: who.get(m.by).color, createdAt: when(m.at), songs: keys });
+        var path = { id: id, again: [], name: who.get(m.by).name + ', path ' + n, by: m.by, who: who.get(m.by).name, color: who.get(m.by).color, createdAt: when(m.at), songs: keys };
+        out.paths.push(path); keys.forEach(function (k, j) { var s = JSON.stringify([keys[j - 1], k]); if (j && !seen.has(s)) seen.set(s, path); });
       });
     });
     out.nextPath = out.paths.length + 1;
@@ -371,6 +387,6 @@
     return same.some(function (x) { return x.r.instrumental; }) ? { instrumental: true } : null;
   }
 
-  var api = { PROTOCOL: PROTOCOL, logMarks: logMarks, branchStart: branchStart, leadsIn: leadsIn, logCounts: logCounts, dropSongs: dropSongs, dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  var api = { PROTOCOL: PROTOCOL, logMarks: logMarks, branchStart: branchStart, searchListings: searchListings, leadsIn: leadsIn, logCounts: logCounts, dropSongs: dropSongs, dateSongs: dateSongs, roomWeb: roomWeb, artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

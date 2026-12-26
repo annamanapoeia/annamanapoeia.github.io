@@ -43,6 +43,8 @@ Open `index.html` in a text editor. Everything you would normally change is in o
 | `iconText` | Description of your icon for people using screen readers |
 | `lyricLines` | How many lines a lyric preview shows. Use `0` to turn lyrics off |
 | `online` | Shared webs: the public relays (`relays`) and the colors people can choose (`people`, up to 8). Use `[]` for `relays` to turn shared webs off. See [Shared webs](#shared-webs) |
+| `online.directory` | The name your [public listings](#public-listings) are filed under. Use your own site's address to have your own list, or `''` for no Public tab. A fork that leaves this unchanged shows the original site's list |
+| `online.blocked` | Web IDs to leave out of your site's Public tab, such as `['3f2a…']`. The ID is under Details on each listing |
 | `colors` | Colors of the pages and the 3D view, as six-digit hex codes |
 | `songs` | The starter web and the example list in the Guide: title, artist, album. A song can have a fourth value, which is how the Guide shows it. Use `[]` for no starter web |
 
@@ -82,14 +84,17 @@ Edit or upload the changed files, and the site republishes itself. When you take
 
 ## Protocol version
 
-This is version 1.0 of the **ob-hypnosphere** protocol, which any site or program can follow to exchange webs. The version is set once, as `PROTOCOL` in `core.js`. The Guide shows it, and exported web files carry it as `protocol`. Version 1.0 covers:
+This is version 1.1 of the **ob-hypnosphere** protocol, which any site or program can follow to exchange webs. The version is set once, as `PROTOCOL` in `core.js`. The Guide shows it, and exported web files carry it as `protocol`. Version 1.1 covers:
 
 - **Rules:** songs, paths, and pushes, in `PLAN.md`
 - **Files:** `orions-belt-web` files with `version` 1, including the [push log](#push-log)
 - **Shared webs:** encrypted messages with `v` 1, and [their links](#shared-webs)
 - **Identity:** [personal and web keys, codes, and proofs](#identity-keys)
+- **Public listings:** [signed entries anyone can search](#public-listings), new in 1.1
 
-Forks can change the site's name, look, songs, and relays and still follow 1.0. If a fork changes the rules or formats, give its protocol another name or version so files and messages aren't confused. Files without `protocol` were made before 1.0 was named and still open.
+Version 1.1 also stops listing a path when every step is already in earlier paths. Files, links, messages, and keys from 1.0 still work.
+
+Forks can change the site's name, look, songs, and relays and still follow 1.1. If a fork changes the rules or formats, give its protocol another name or version so files and messages aren't confused. Files without `protocol` were made before 1.0 was named and still open.
 
 ## Files
 
@@ -128,6 +133,18 @@ You don't run or store anything for these. Visitors' browsers connect straight t
 - **Choosing relays.** Use at least two or three that accept these kinds without an account or payment. The default relays are run by other people, who can change their rules, delete old messages, or shut down. Each visitor's device keeps a copy and resends what a relay is missing.
 - **No moderation or accounts.** Names aren't verified unless people [check each other's keys](#identity-keys), and the site has no way to remove another person's push for everyone. Someone with an adding link and their own tools could ask relays to delete messages, but devices that have copies send them back.
 - **Not audited.** The encryption uses the browser's built-in tools and a well-known signature library, but nobody outside the project has reviewed how this site combines them.
+
+## Public listings
+
+The Public tab lists shared webs anyone can join. The list isn't on a server of yours. Each listing is a signed entry on the relays in your settings, filed under `online.directory`, and the browser does the searching.
+
+- **Entry.** Event kind 38463, with the web's public ID as `d` and `ob-hypnosphere:DIRECTORY` as `t`. A newer entry from the same key replaces the older one, and an empty one removes it.
+- **Contents.** Unencrypted JSON: `v` 1, `name` (80 characters), `about` (300), `tags` (up to 8, 24 characters each), `link` (a view or adding link), and `proof`. Showing who listed it adds `by`, a personal or web key's ID, and `sig`.
+- **Signing key.** SHA-256 of `orions-belt:listing-key:v1:DIRECTORY:WEB:SECRET`, where `SECRET` is the lister's key for that web. It can't be matched to their identity, and restoring that key restores control of the listing.
+- **Proofs.** `proof` is the web's adding key signing SHA-256 of `orions-belt:listing:v1:DIRECTORY:WEB:LISTING-KEY`, so only someone who can push to a web can list it. `sig` is the shown key signing SHA-256 of `orions-belt:listed-by:v1:DIRECTORY:WEB:LISTING-KEY:ID`. Entries that fail are ignored.
+- **Same web, several listings.** Each person who can push to a web can list it once, so a web can appear more than once.
+- **Limits.** Browsers load up to 2,000 listings. Relays can delete old ones. A lister's device sends theirs again when they open the tab.
+- **Moderation.** Nobody reviews listings. `online.blocked` hides webs on your site only, and visitors can hide listings on their own device.
 
 ## Identity keys
 

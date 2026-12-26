@@ -51,6 +51,7 @@ new Function('window','document',html.split('<script>')[1].split('</script>')[0]
 A.equal(m.name,title,'manifest.webmanifest: name should match <title>');A.equal(m.background_color,s.colors.background,'manifest.webmanifest: background_color should match the settings');
 Object.entries(s.colors).forEach(([k,v])=>A.match(v,/^#[0-9a-f]{6}$/i,k+' should be a six-digit hex color'));
 A.ok(s.lyricLines===undefined||Number.isInteger(s.lyricLines)&&s.lyricLines>=0,'lyricLines should be a whole number, 0 or more');
+A.match(String(s.online&&s.online.directory||''),/^\S*$/,'online.directory should be an address, or empty');A.ok(Array.isArray(s.online&&s.online.blocked||[]),'online.blocked should be a list');
 (s.online&&s.online.relays||[]).forEach(u=>A.match(u,/^wss:\/\/[^\s]+$/,'Relays should start with wss://'));Object.values(s.online&&s.online.people||{}).forEach(v=>A.match(v,/^#[0-9a-f]{6}$/i,'online.people should be six-digit hex colors'));A.ok(Object.keys(s.online&&s.online.people||{}).length<9,'online.people can have up to 8 colors');
 s.songs.forEach(x=>A.ok(x[0]&&x[1],'Every starter song needs a title and an artist'));
 if(s.songs.length){const w=C.starterWeb(s.songs);A.equal(w.paths.length,1);A.equal(w.paths[0].songs.length,s.songs.length,'The same song is listed twice in a row');}console.log('settings ok');}
@@ -92,10 +93,28 @@ A.equal(await N.checkProof(V.web.replace(V.wid,V.pid),V.code),null,'Key types ca
 A.equal(await N.checkProof(V.proof.replace(V.pid,await N.idOf(N.pubOf(N.newKey()))),V.code),null);A.equal(await N.prove(k,null,V.code.slice(0,-1)),null);
 const wr=N.newRoom('T & x'),b=await N.webCode(k,wr);A.deepEqual(await N.readWebCode(b),{key:k,room:{read:wr.read,name:wr.name,add:wr.add,id:wr.id}});A.equal(await N.readWebCode(b.split('.')[0]+'.'+N.invite(N.newRoom('Z'),true)),null);A.equal((await N.readWebCode(await N.webCode(k,{...wr,add:undefined}))).room.add,undefined);A.equal(await N.readBackup(b),null);A.equal(await N.readWebCode(await N.backupCode(k)),null);A.equal(await N.readBackup(await N.backupCode(k)),k);
 const r=N.newRoom('A & B.c');A.equal(N.readInvite('#join='+N.invite(r,false)).owner,undefined);r.owner=V.wid;const i=N.readInvite('#join='+N.invite(r,true));A.equal(i.owner,V.wid);A.equal(i.name,r.name);console.log('identity ok');})().catch(e=>{console.error(e);process.exit(1)});
-A.equal(C.PROTOCOL,'ob-hypnosphere 1.0');A.equal(C.exportWeb(C.newWeb('P')).protocol,C.PROTOCOL);A.ok(require('fs').readFileSync(__dirname+'/README.md','utf8').includes('version 1.0 of the **ob-hypnosphere** protocol'));
+A.equal(C.PROTOCOL,'ob-hypnosphere 1.1');A.equal(C.exportWeb(C.newWeb('P')).protocol,C.PROTOCOL);A.ok(require('fs').readFileSync(__dirname+'/README.md','utf8').includes('version 1.1 of the **ob-hypnosphere** protocol'));
 // Where others see someone with an unfinished branch.
 {const w=C.newWeb('b'),S=(t,h)=>C.append(w,{title:t,artist:'x'},h);['A','B','C'].forEach(t=>S(t));C.push(w);const id=t=>Object.values(w.songs).find(s=>s.title===t).id;
 S('A');S('B');A.equal(C.branchStart(w),null);S('New');A.equal(C.branchStart(w),id('B'));S('C');S('Newer');A.equal(C.branchStart(w),id('B'));
 w.draft=[];S('New');A.equal(C.branchStart(w),null);S('A');A.equal(C.branchStart(w),'');console.log('branch start ok');}
 {const w=C.newWeb('j');[['A','C'],['B','C'],['C','D']].forEach(p=>{p.forEach(t=>C.append(w,{title:t,artist:'x'}));C.push(w)});const c=C.findSong(w,{title:'C',artist:'x'}).id;
 A.equal(C.leadsIn(w,c).map(s=>s.title).sort().join(''),'AB');console.log('jumps ok');}
+// Public listings: search, signatures, and what's refused.
+{const L=(name,about,tags,at)=>({name,about,tags,at}),l=[L('Rainy day','slow songs',['indie rock'],1),L('Gym','rock for running',[],2),L('Rock','',['x'],3)],f=q=>C.searchListings(l,q).map(x=>x.name).join();
+A.equal(f(''),'Rock,Gym,Rainy day');A.equal(f('rock'),'Rock,Rainy day,Gym');A.equal(f('#Indie'),'Rainy day');A.equal(f('rock running'),'Gym');A.equal(f('zzz'),'');
+(async()=>{const N=require('./net.js');await N.ready();const S='a.example',r=N.newRoom('Trip'),k=N.newKey(),me=N.newKey(),lk=await N.listingKey(S,r.id,me),info={name:'Trip\u202e',about:'x'.repeat(400),tags:'#Rock, rock, Lo-Fi',canAdd:false};
+let e=await N.makeListing(S,r,info,lk,{key:me},null),o=await N.readListing(S,e);A.equal(o.name,'Trip');A.equal(o.about.length,300);A.deepEqual(o.tags,['rock','lo-fi']);A.equal(o.canAdd,false);A.ok(!e.content.includes(r.add));A.equal(o.by,await N.idOf(N.pubOf(me)));
+A.equal(await N.readListing('b.example',e),null);A.equal(await N.readListing(S,{...e,content:e.content.replace('Trip','Trap')}),null);
+const w=await N.makeListing(S,r,{...info,canAdd:true},lk,{key:k,room:r.id},e),p=await N.readListing(S,w);A.ok(p.canAdd&&/^obw1_/.test(p.by)&&w.created_at>e.created_at);
+const fake=await N.makeListing(S,{...r,add:N.newKey()},info,lk,null,null);A.equal(await N.readListing(S,fake),null,'Only someone with the adding key can list a web');
+A.ok((await N.readListing(S,await N.dropListing(S,r.id,lk,w))).gone);console.log('listings ok');})().catch(x=>{console.error(x);process.exit(1)});}
+// Duplicate routes: a path with no new steps is never listed.
+{const s=t=>({title:t,artist:'X'}),m=(id,by,t,...p)=>({id,by,name:by,color:0,at:t,type:'push',paths:[p.map(s)]}),a=m('1','ann',1,'A','B','C'),b={...m('2','bob',2,'B','C')};b.paths[0][0].log='searched';
+let r=C.roomWeb([a,b],'R');A.equal(r.paths.length,1,'Part of a longer path');A.equal(r.log.length,1,'Still logged');A.deepEqual(r.paths[0].again,[{id:'2:0',by:'bob',part:true}]);
+A.equal(C.roomWeb([a,b,m('3','cy',3,'C','B')],'R').paths.length,2,'The other way is a different route');A.equal(C.roomWeb([a,b,m('3','cy',3,'A','B','D')],'R').paths.length,2,'One new step is enough');
+r=C.roomWeb([a,b,{id:'4',by:'ann',name:'ann',color:0,at:4,type:'remove',ids:['1:0']}],'R');A.equal(r.paths.length,1,'Kept once the path that had it is gone');A.equal(r.paths[0].by,'bob');
+const file={format:'orions-belt-web',version:1,name:'F',songs:['A','B','C'].map(t=>({id:t,...s(t)})),paths:[['A','B','C'],['A','B','C'],['B','C'],['C','A']].map((songs,i)=>({name:'Path '+(i+1),songs}))},w=C.importText(JSON.stringify(file))[0];
+A.deepEqual(w.paths.map(p=>p.name),['Path 1','Path 4']);A.equal(w.nextPath,5);
+const x=C.newWeb('x'),y=C.newWeb('y');for(const t of['A','B','C'])C.append(x,s(t));C.push(x);for(const t of['B','C'])C.append(y,s(t));C.push(y);A.equal(C.combine([x,y],'z').paths.length,1);
+const l=C.newWeb('l');for(const t of['A','B','A','B'])C.append(l,s(t));A.deepEqual(C.draftSteps(l),[false,true,true,false]);console.log('duplicate routes ok');}
