@@ -1,7 +1,9 @@
-/* Hypnosphere core: pure data rules. No DOM, no storage. */
+/* Orion's Belt core: pure data rules. No DOM, no storage. */
 (function (root) {
   'use strict';
-  var FORMAT = 'hypnosphere-web', BACKUP = 'hypnosphere-backup', VERSION = 1;
+  var FORMAT = 'orions-belt-web', BACKUP = 'orions-belt-backup', VERSION = 1;
+  // Files exported under the site's earlier names still open.
+  var OLD_WEB = ['hypnosphere-web', 'songpath-web'], OLD_BACKUP = ['hypnosphere-backup', 'songpath-backup'];
   var uid = function (p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
 
   // Text describing a version rather than a different song.
@@ -118,8 +120,8 @@
   function exportAll(webs) { return { format: BACKUP, version: VERSION, webs: webs.map(exportWeb) }; }
   function str(v, max) { return typeof v === 'string' ? v.slice(0, max || 500) : ''; }
   function importOne(d) {
-    if (!d || (d.format !== FORMAT && d.format !== 'songpath-web') || !Array.isArray(d.songs) || !Array.isArray(d.paths)) throw new Error('This isn’t a Hypnosphere web.');
-    if (d.version > VERSION) throw new Error('This web was made with a newer version of Hypnosphere.');
+    if (!d || (d.format !== FORMAT && OLD_WEB.indexOf(d.format) < 0) || !Array.isArray(d.songs) || !Array.isArray(d.paths)) throw new Error('This isn’t an Orion’s Belt web.');
+    if (d.version > VERSION) throw new Error('This web was made with a newer version of Orion’s Belt.');
     var web = newWeb(str(d.name, 80) || 'Imported web'), ids = new Map(), keys = new Map();
     d.songs.forEach(function (s) {
       if (!s || !str(s.title).trim() || !str(s.artist).trim() || (typeof s.id !== 'string')) throw new Error('A song in this file is missing its title or artist.');
@@ -141,8 +143,8 @@
   }
   function importText(text) {
     var d;
-    try { d = JSON.parse(text); } catch (e) { throw new Error('That isn’t readable Hypnosphere data. Check that all of it was included.'); }
-    if (d && (d.format === BACKUP || d.format === 'songpath-backup') && Array.isArray(d.webs)) return d.webs.map(importOne);
+    try { d = JSON.parse(text); } catch (e) { throw new Error('That isn’t readable Orion’s Belt data. Check that all of it was included.'); }
+    if (d && (d.format === BACKUP || OLD_BACKUP.indexOf(d.format) >= 0) && Array.isArray(d.webs)) return d.webs.map(importOne);
     return [importOne(d)];
   }
 

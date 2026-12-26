@@ -1,6 +1,6 @@
 # Orion's Belt plan
 
-Orion's Belt is the site. Hypnosphere is the web protocol and file format it uses.
+Orion's Belt is a site for making, exploring, and sharing webs of songs.
 
 ## Purpose
 

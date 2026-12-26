@@ -1,6 +1,6 @@
 # Orion's Belt
 
-Orion's Belt is a website for making and exploring Hypnosphere webs. Hypnosphere is the underlying protocol: the rules for songs, one-way paths, and webs, plus the JSON format used to share them.
+Orion's Belt is a website for making and exploring webs of songs. Songs are linked by one-way paths, and webs are shared as JSON files.
 
 Log playlists as one-way paths and explore the web of songs they form.
 

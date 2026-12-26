@@ -45,7 +45,7 @@ const gr=C.graph(u);A.equal(gr.nodes.length,6);A.equal(gr.edges.length,src.size)
 ['Y','R','New'].forEach(x=>C.append(u,S(x)));const r=C.deployTo(u,a);A.equal(r.stepsAdded,1);A.equal(r.songsAdded,1);
 A.equal(JSON.stringify([b,c]),JSON.stringify(JSON.parse(before).slice(1)));A.equal(next(a,'R'),'NewS');A.equal(Object.keys(a.songs).length,6);
 A.ok(C.sameWeb(a,C.importText(JSON.stringify(C.exportWeb(a)))[0]));A.ok(!C.sameWeb(a,b));
-A.equal(C.importText(JSON.stringify({...C.exportWeb(a),format:'songpath-web'})).length,1);console.log('webs ok',u.paths.map(p=>p.name));}
+A.equal(C.exportWeb(a).format,'orions-belt-web');for(const n of ['orions-belt','hypnosphere','songpath']){A.equal(C.importText(JSON.stringify({...C.exportWeb(a),format:n+'-web'})).length,1);A.equal(C.importText(JSON.stringify({format:n+'-backup',webs:[C.exportWeb(a)]})).length,1);}console.log('webs ok',u.paths.map(p=>p.name));}
 {const w=C.starterWeb(),html=require('fs').readFileSync(__dirname+'/index.html','utf8'),li=[...html.split('class="trail"')[1].split('</ul>')[0].matchAll(/<li>(.*?)<\/li>/g)].map(m=>m[1]);
 const titles=w.paths[0].songs.map(id=>w.songs[id].title);A.equal(w.paths.length,1);A.equal(titles.length,16);A.equal(Object.keys(w.songs).length,16);
 A.deepEqual(li.map((x,i)=>x.startsWith(titles[i])),Array(16).fill(true));console.log('starter ok');}

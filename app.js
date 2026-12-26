@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   var C = window.Core, $ = function (id) { return document.getElementById(id); };
+  // These keys keep the site's earlier names so webs already saved in a browser still load.
   var KEY = 'hypnosphere:v1', OLD = 'songpath:v1', saveFailed = false, viewCache = null, state = load();
 
   /* ---------- storage: this browser only ---------- */
@@ -263,7 +264,7 @@
   };
   function pasteWeb() {
     var ta = el('textarea', { 'aria-label': 'Exported text', spellcheck: false }), err = el('p', { className: 'err', role: 'alert' });
-    open('Paste web text', [el('p', { textContent: 'Paste text copied from a Hypnosphere export.' }), ta, err, el('div', { className: 'btns' }, el('button', { className: 'primary', textContent: 'Add web', on: function () {
+    open('Paste web text', [el('p', { textContent: 'Paste text copied from an Orion’s Belt export.' }), ta, err, el('div', { className: 'btns' }, el('button', { className: 'primary', textContent: 'Add web', on: function () {
       if (take([{ text: ta.value }])) dlg.close(); else { err.textContent = problems[0]; problems = []; render(); }
     } }))]); ta.focus();
   }
@@ -298,7 +299,7 @@
       el('label', {}, 'Save new paths to', s));
     }
     kids.push(el('div', { className: 'btns' },
-      el('button', { id: 'w-back', className: 'sec', textContent: 'Back up all webs', on: function () { exportDialog('Back up all webs', C.exportAll(state.webs), 'hypnosphere-backup'); } })));
+      el('button', { id: 'w-back', className: 'sec', textContent: 'Back up all webs', on: function () { exportDialog('Back up all webs', C.exportAll(state.webs), 'orions-belt-backup'); } })));
     body.replaceChildren.apply(body, kids.filter(Boolean));
     page.scrollTop = top; if (had && $(had)) $(had).focus({ preventScroll: true });
   }
