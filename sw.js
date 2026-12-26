@@ -1,5 +1,5 @@
 // Uses the latest files when online and the saved copy when offline.
-const CACHE = 'orions-belt-v18';
+const CACHE = 'orions-belt-v19';
 const FILES = ['./', './index.html', './style.css', './core.js', './viz.js', './app.js', './manifest.webmanifest', './hanken-grotesk.woff2', './tilt-neon.woff2', './favicon.png', './icon-maskable.png', './icon-192.png', './icon-512.png'];
 // Only handle this app's own files, so other projects on the same address are left alone.
 const OWN = new Set(FILES.map(f => new URL(f, self.registration.scope).href));

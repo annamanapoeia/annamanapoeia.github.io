@@ -29,7 +29,7 @@ Open `index.html` in a text editor. Everything you would normally change is in o
 | Setting | What it does |
 | --- | --- |
 | `canonical`, `og:url`, `og:image` | Your site's address, used by search engines and link previews. Keep `icon-512.png` at the end of the last one |
-| `profile` | Link at the right end of the navbar: its text (`label`), the site it's on (`on`), and its address (`url`). Use `null` for no link |
+| `profile` | Link at the bottom right of every tab: its text (`label`), the site it's on (`on`), and its address (`url`). Use `null` for no link |
 | `source` | Link at the end of the Guide: its text and address. Use `null` for no link |
 
 **Change these if you like**
@@ -71,7 +71,7 @@ To use another static host, upload the same files there. Use an `https` address,
 
 - The starter web loads, search finds songs, and Lyrics shows a preview.
 - The small gray text at the bottom left shows your address.
-- The navbar and source links go to your pages, if you kept them.
+- The link at the bottom right and the source link in the Guide go to your pages, if you kept them.
 - After one visit, the site still opens with your connection off.
 
 ## Updating your copy
@@ -80,7 +80,7 @@ Edit or upload the changed files, and the site republishes itself. When you take
 
 ## Files
 
-- `index.html`: settings, page, and Guide
+- `index.html`: settings, page, Guide, and the Advanced tab, which is empty for now
 - `style.css`: design
 - `core.js`: song matching, paths, deploy rules, import and export, merging, search ranking, lyric matching
 - `app.js`: interface, storage, and requests to MusicBrainz and LRCLIB

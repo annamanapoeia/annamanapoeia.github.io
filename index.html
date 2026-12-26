@@ -19,7 +19,7 @@ window.SITE = {
   // The site name comes from <title> above.
   tagline: 'Mapping the galaxy one star at a time.',
 
-  // Link at the right end of the navbar. Use null for no link.
+  // Link at the bottom right of every tab. Use null for no link.
   profile: { label: '@djankhwalker', on: 'Facebook', url: 'https://www.facebook.com/share/1DrhA86UPF/' },
 
   // Link at the end of the Guide. Use null for no link.
@@ -88,9 +88,9 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
     <button role="tab" id="tab-webs" aria-controls="websView" aria-selected="false" tabindex="-1">Webs</button>
     <button role="tab" id="tab-viz" aria-controls="vizView" aria-selected="false" tabindex="-1">Visualization</button>
     <button role="tab" id="tab-info" aria-controls="infoView" aria-selected="false" tabindex="-1">Guide</button>
+    <button role="tab" id="tab-advanced" aria-controls="advancedView" aria-selected="false" tabindex="-1">Advanced</button>
   </nav>
   <button id="webBtn" class="web-btn"><span id="webName"></span><span class="muted" id="webCount"></span></button>
-  <a class="nav-link" id="profile" target="_blank" rel="noopener" hidden></a>
 </header>
 <main>
 <div id="app" class="view" role="tabpanel" aria-labelledby="tab-explore">
@@ -129,57 +129,30 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <ul class="trail" id="example"></ul>
 
   <h3>Make a path</h3>
-  <ol>
-    <li>Search for a song. Adding the artist gives better matches. If it isn’t listed, choose “Enter song details yourself.”</li>
-    <li>Choose it. It’s added to the end of your path, and the songs it already leads to are listed.</li>
-    <li>Choose the next song, either from that list or with another search.</li>
-    <li>Select Deploy to save the path.</li>
-  </ol>
-  <p>You can also use Paste playlist to add a whole list at once. Nothing is saved to the web until you deploy.</p>
-
-  <div data-lyrics>
-  <h3>Preview lyrics</h3>
-  <p>Select Lyrics beside a song in Explore, or after choosing a song in Visualization, to see its first few lines. This doesn’t add the song to your path. Lyrics come from <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, an open database that anyone can add to, so some songs are missing and some lyrics may have mistakes.</p>
-  </div>
-
-  <h3>What Deploy saves</h3>
-  <p>Steps that aren’t in your checked webs yet are marked “New step.” If a path has at least one, the whole path is saved. If every step already exists, you were only exploring, so nothing is saved.</p>
+  <p>Search for a song and choose it, then choose what comes next, either from the songs it already leads to or with another search. Adding the artist gives better matches. To branch from a song already in your web, start a new path with it.</p>
+  <p>Nothing is added to a web until you select Deploy. A path is saved only if it has at least one step your checked webs don’t have yet, marked “New step.” The whole path is then saved, including any steps that already existed.</p>
 
   <h3>Understand the web</h3>
   <ul>
     <li><strong>Each song appears once.</strong> Different versions by the same artist count as one song. Covers by other artists are separate.</li>
     <li><strong>Paths go one way.</strong> If A leads to B, B doesn’t lead back to A unless you deploy that too.</li>
-    <li><strong>Paths can cross.</strong> When paths share a song, choosing it lists the next step from each, labeled with the path’s name or the number of paths.</li>
+    <li><strong>Paths can cross.</strong> When paths share a song, it leads to the next step from each of them.</li>
   </ul>
-  <p>To branch from a song already in your web, start a new path with it and keep adding songs.</p>
 
-  <h3>Combine webs</h3>
-  <p>The Webs tab lists every web on this device. Check any number of them and Explore and Visualization treat them as one: shared songs become one entry, so their paths connect there. The webs themselves stay separate, and unchecking one takes it back out.</p>
-  <p>When several webs are checked, “Save new paths to” in the Webs tab decides which one Deploy adds to. The others don’t change. To keep a combination for good, select Export web in Explore, then “Export to new web.”</p>
-  <p>Select Manage beside a web to rename or delete it, or to rename or delete its paths.</p>
-
-  <h3>See the web in 3D</h3>
-  <p>The Visualization tab shows every song in your checked webs, with an arrow for each deployed step. Drag to spin, pinch or scroll to zoom, and tap a song to travel to it. From there, choose one of the songs it leads to, or add it to your path.</p>
-
-  <h3>Share a web</h3>
-  <ol>
-    <li>In Explore, select Export web, then “Export to file.” If several webs are checked, they’re exported together as one web. To get just one, select Download beside it in the Webs tab.</li>
-    <li>Send the file to someone. You can also copy a web as text.</li>
-    <li>In their Webs tab, they select Upload webs and choose one or more files, or select Paste text.</li>
-  </ol>
-  <p>Uploaded webs are checked automatically. An export includes the web’s name, songs, and paths, along with the dates the paths were saved and the web was exported.</p>
-  <div class="btns"><button class="sec" id="infoWebs">Open Webs</button></div>
+  <h3>Combine and share webs</h3>
+  <p>When you check several webs, the songs they share join their paths together in Explore and Visualization. Deploy still saves to only one of them, which you choose in the Webs tab.</p>
+  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, and paths, and the dates they were saved and exported. To open one someone sent you, use Upload webs.</p>
 
   <h3>Where your data lives</h3>
-  <p>Your webs are saved only in this browser, on this device. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs. The site never uploads your webs.</p>
-  <p>The site uses outside services only when you ask for something. Song searches go to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>.<span data-lyrics> When you select Lyrics, that song’s title and artist go to LRCLIB, along with this site’s name and address. Lyrics aren’t saved or included in exports.</span></p>
-  <p>After your first visit, the site also works offline, except for searching MusicBrainz<span data-lyrics> and loading lyrics</span>.</p>
+  <p>Your webs are saved only in this browser, on this device. The site never uploads them. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs.</p>
+  <p>Song searches go to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>.<span data-lyrics> When you select Lyrics, that song’s title and artist go to <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, along with this site’s name and address. Anyone can add lyrics there, so some are missing or have mistakes. Lyrics aren’t saved or exported.</span> Everything else works offline after your first visit.</p>
 
   <h3>Open source</h3>
   <p>The code for <span data-name></span> is free to use, change, and share under the MIT License. <a id="source" target="_blank" rel="noopener" hidden></a></p>
 </article></div>
+<div id="advancedView" class="page" role="tabpanel" aria-labelledby="tab-advanced" tabindex="0" hidden></div>
 </main>
-<p class="site-url" id="siteUrl"></p>
+<footer class="strip"><p class="site-url" id="siteUrl"></p><a class="profile" id="profile" target="_blank" rel="noopener" hidden></a></footer>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 <dialog id="dlg" aria-labelledby="dlgH"></dialog>
 <input type="file" id="file" accept=".json,.txt,application/json,text/plain" multiple hidden>

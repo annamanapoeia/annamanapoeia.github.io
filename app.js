@@ -428,7 +428,7 @@
   }
 
   /* ---------- tabs ---------- */
-  var TABS = { explore: 'app', webs: 'websView', viz: 'vizView', info: 'infoView' }, names = Object.keys(TABS);
+  var TABS = { explore: 'app', webs: 'websView', viz: 'vizView', info: 'infoView', advanced: 'advancedView' }, names = Object.keys(TABS);
   function show(name, focus) {
     closeSearch(true);
     names.forEach(function (n) { var on = n === name, t = $('tab-' + n); $(TABS[n]).hidden = !on; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
@@ -458,7 +458,6 @@
   }
   ['hashchange', 'popstate', 'pageshow'].forEach(function (n) { window.addEventListener(n, showUrl); });
   showUrl();
-  $('infoWebs').onclick = function () { show('webs', true); };
 
   window.addEventListener('storage', function (e) { if (e.key === KEY) { viewCache = null; state = load(); render(); } });
   render(); save();
