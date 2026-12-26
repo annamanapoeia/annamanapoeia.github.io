@@ -197,3 +197,4 @@ dialog{border-radius:16px}
 /* current address, at the bottom left of every tab so screenshots carry it */
 .site-url{flex:none;padding:2px var(--s2) 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;line-height:1.25;color:#c8c8cc;opacity:.8;pointer-events:none}
 .notice{bottom:calc(var(--s4) + 20px + env(safe-area-inset-bottom))}
+@media(max-width:389px){.tabs{gap:.3125rem}.tabs button{padding-inline:2px}}

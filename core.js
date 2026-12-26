@@ -93,7 +93,7 @@
     return { nodes: Object.keys(web.songs).map(function (id) { return web.songs[id]; }), edges: Array.from(stepSet(web)).map(function (s) { return JSON.parse(s); }) };
   }
   function deploy(web) { return deployTo(web, web); }
-  // The web new visitors start with: one path, matching the list in the Info tab.
+  // The web new visitors start with: one path, matching the list in the Guide tab.
   function starterWeb() {
     var w = newWeb('Starter web');
     [['Orion’s Belt', 'Sabrina Claudio', 'Confidently Lost'], ['Three Blind Mice', 'Traditional', ''], ['Talking Body', 'Tove Lo', 'Queen of the Clouds'],

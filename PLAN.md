@@ -37,7 +37,7 @@ A 3D view of the checked webs, using the same merged data as Explore. Each song 
 
 ## Starter web
 
-New visitors begin with "Starter web", one path of 16 songs that matches the list in the Info tab. It works like any other web and can be unchecked, edited, or deleted. Existing webs are never replaced.
+New visitors begin with "Starter web", one path of 16 songs that matches the list in the Guide tab. It works like any other web and can be unchecked, edited, or deleted. Existing webs are never replaced.
 
 ## Search
 
