@@ -82,11 +82,12 @@ Edit or upload the changed files, and the site republishes itself. When you take
 
 - `index.html`: settings, page, Guide, and the Advanced tab, which is empty for now
 - `style.css`: design
-- `core.js`: song matching, paths, deploy rules, import and export, merging, search ranking, lyric matching
+- `core.js`: song matching, paths, push rules, import and export, merging, search ranking, lyric matching
+- `zip.js`: reads and writes .zip bundles, with no libraries
 - `app.js`: interface, storage, and requests to MusicBrainz and LRCLIB
 - `viz.js`: 3D view, drawn on a canvas with no libraries
 - `sw.js`, `manifest.webmanifest`: offline use and installation
-- `core.test.js`: tests for the rules and settings
+- `core.test.js`: tests for the rules, settings, and bundles
 - `PLAN.md`: product rules and known limits
 - `*.woff2`, `*.png`: fonts and icons
 

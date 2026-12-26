@@ -98,7 +98,7 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
     <div class="pane-head"><h2 id="pathH">Path</h2>
       <div class="acts"><button class="text" id="pasteBtn">Paste playlist</button><button class="text" id="exportBtn">Export web</button><button class="text" id="clearBtn">Clear</button></div></div>
     <div class="scroll" id="pathScroll"><ol id="pathList"></ol><p class="empty" id="pathEmpty">Songs you choose appear here in order.</p></div>
-    <div class="foot"><p id="deployHint" class="muted"></p><button id="deployBtn" class="primary">Deploy</button></div>
+    <div class="foot"><p id="pushHint" class="muted"></p><button id="pushBtn" class="primary">Push</button></div>
   </section>
   <section class="pane branch" aria-labelledby="branchH">
     <h2 id="branchH" class="sr">Branches</h2>
@@ -130,18 +130,18 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
 
   <h3>Make a path</h3>
   <p>Search for a song and choose it, then choose what comes next, either from the songs it already leads to or with another search. Adding the artist gives better matches. To branch from a song already in your web, start a new path with it.</p>
-  <p>Nothing is added to a web until you select Deploy. A path is saved only if it has at least one step your checked webs don’t have yet, marked “New step.” The whole path is then saved, including any steps that already existed.</p>
+  <p>Nothing is added to a web until you select Push. A path is saved only if it has at least one step your checked webs don’t have yet, marked “New step.” The whole path is then saved, including any steps that already existed.</p>
 
   <h3>Understand the web</h3>
   <ul>
     <li><strong>Each song appears once.</strong> Different versions by the same artist count as one song. Covers by other artists are separate.</li>
-    <li><strong>Paths go one way.</strong> If A leads to B, B doesn’t lead back to A unless you deploy that too.</li>
+    <li><strong>Paths go one way.</strong> If A leads to B, B doesn’t lead back to A unless you push that too.</li>
     <li><strong>Paths can cross.</strong> When paths share a song, it leads to the next step from each of them.</li>
   </ul>
 
   <h3>Combine and share webs</h3>
-  <p>When you check several webs, the songs they share join their paths together in Explore and Visualization. Deploy still saves to only one of them, which you choose in the Webs tab.</p>
-  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, and paths, and the dates they were saved and exported. To open one someone sent you, use Upload webs.</p>
+  <p>When you check several webs, the songs they share join their paths together in Explore and Visualization. Push still saves to only one of them, which you choose in the Webs tab.</p>
+  <p>Export web in Explore combines every checked web into one. To export a single web, select Download beside it in the Webs tab. Exports include the web’s name, songs, and paths, and the dates they were saved and exported. To open one someone sent you, use Upload webs. To send several webs without combining them, export a bundle in the Webs tab.</p>
 
   <h3>Where your data lives</h3>
   <p>Your webs are saved only in this browser, on this device. The site never uploads them. Clearing the browser’s site data deletes them, so use “Back up all webs” in the Webs tab now and then. To restore a backup, use Upload webs.</p>
@@ -158,6 +158,7 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
 <input type="file" id="file" accept=".json,.txt,application/json,text/plain" multiple hidden>
 <noscript>This site needs JavaScript.</noscript>
 <script defer src="./core.js"></script>
+<script defer src="./zip.js"></script>
 <script defer src="./viz.js"></script>
 <script defer src="./app.js"></script>
 </body>

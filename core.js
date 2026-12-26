@@ -58,7 +58,7 @@
     var set = stepSet(web);
     return web.draft.map(function (s, i) { return i > 0 && !set.has(JSON.stringify([web.draft[i - 1].id, s.id])); });
   }
-  // Songs that directly follow songId in a deployed path. One way only.
+  // Songs that directly follow songId in a pushed path. One way only.
   function branches(web, songId) {
     var map = new Map();
     web.paths.forEach(function (p) {
@@ -71,7 +71,7 @@
     return Array.from(map.values());
   }
   // Save view's draft into target. The view is either target itself or a union that includes it.
-  function deployTo(view, target) {
+  function pushTo(view, target) {
     if (view.draft.length < 2) return { status: 'short' };
     var draft = view.draft, fresh = draftSteps(view).filter(Boolean).length;
     view.draft = [];
@@ -88,16 +88,16 @@
     target.paths.push(path);
     return { status: 'saved', path: path, songsAdded: added.size, stepsAdded: fresh };
   }
-  // Each song once, each deployed step once, in the direction it was deployed.
+  // Each song once, each pushed step once, in the direction it was pushed.
   function graph(web) {
     return { nodes: Object.keys(web.songs).map(function (id) { return web.songs[id]; }), edges: Array.from(stepSet(web)).map(function (s) { return JSON.parse(s); }) };
   }
-  function deploy(web) { return deployTo(web, web); }
+  function push(web) { return pushTo(web, web); }
   // The web new visitors start with: one path through the songs in the site settings.
   function starterWeb(songs) {
     var w = newWeb('Starter web');
     songs.forEach(function (s) { append(w, { title: s[0], artist: s[1], album: s[2] }); });
-    deploy(w);
+    push(w);
     return w;
   }
   function unusedSongs(web) {
@@ -284,6 +284,6 @@
     return same.some(function (x) { return x.r.instrumental; }) ? { instrumental: true } : null;
   }
 
-  var api = { artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, deploy: deploy, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, deployTo: deployTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
+  var api = { artists: artists, pickLyrics: pickLyrics, uid: uid, cleanTitle: cleanTitle, norm: norm, songKey: songKey, newWeb: newWeb, findSong: findSong, append: append, draftSteps: draftSteps, branches: branches, push: push, unusedSongs: unusedSongs, exportWeb: exportWeb, exportAll: exportAll, importText: importText, pushTo: pushTo, starterWeb: starterWeb, graph: graph, union: union, combine: combine, sameWeb: sameWeb, parsePlaylist: parsePlaylist, localSearch: localSearch, mbQuery: mbQuery, rankResults: rankResults };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

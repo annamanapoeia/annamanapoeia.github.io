@@ -1,6 +1,6 @@
 const C=require('./core.js'),A=require('assert');
 const S=(t,a='X')=>({title:t,artist:a});
-const w=C.newWeb('t'); const go=(...l)=>{l.forEach(x=>C.append(w,S(x)));return C.deploy(w)};
+const w=C.newWeb('t'); const go=(...l)=>{l.forEach(x=>C.append(w,S(x)));return C.push(w)};
 A.equal(go('A','B','C').status,'saved');
 A.equal(go('A','B').status,'redundant');           // pure navigation
 A.equal(go('C','B','A').status,'saved');           // reverse is new
@@ -30,7 +30,7 @@ console.log('rules ok');
  for(const wild of [false,true]){let d;for(let n=0;n<6;n++){const r=await fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=100&query='+encodeURIComponent(C.mbQuery(q,wild)),{headers:{'User-Agent':'SongPathsPrototype/0.1 (concept prototype)'}});if(r.ok){d=await r.json();break} await new Promise(s=>setTimeout(s,1500))}
  await new Promise(s=>setTimeout(s,1100)); if(!d){console.log(q,'FAILED');break}
  if(d.count||wild){console.log('##',q,wild,d.count,C.rankResults(d,q).slice(0,4).map(s=>`${s.title} / ${s.artist} / ${s.album}`));break}}}})();
-{const a=C.newWeb('A'),b=C.newWeb('B'),c=C.newWeb('C');const g=(w,...l)=>{l.forEach(x=>C.append(w,S(x)));return C.deploy(w)};
+{const a=C.newWeb('A'),b=C.newWeb('B'),c=C.newWeb('C');const g=(w,...l)=>{l.forEach(x=>C.append(w,S(x)));return C.push(w)};
 g(a,'P','Q','R');g(a,'R','S');g(b,'P','Q','R');g(b,'Z','q','Y');g(b,'Y','R','S');g(c,'S','P');
 const before=JSON.stringify([a,b,c]),all=[a,b,c],u=C.union(all),m=C.combine(all,'M');
 A.equal(JSON.stringify(all),before);A.equal(u.shared,4);A.equal(u.paths.length,5);A.equal(Object.keys(u.songs).length,6);
@@ -40,9 +40,9 @@ const st=w=>w.paths.flatMap(p=>p.songs.slice(1).map((x,i)=>C.songKey(w.songs[p.s
 const src=new Set(all.flatMap(st));for(const w of [u,m]){A.ok(st(w).every(x=>src.has(x)));A.equal(new Set(st(w)).size,src.size);}
 A.equal(Object.keys(C.union([]).songs).length,0);
 const gr=C.graph(u);A.equal(gr.nodes.length,6);A.equal(gr.edges.length,src.size);A.ok(gr.edges.every(e=>src.has(e.join('>'))));
-// Deploying from a merged view: known steps save nothing; new ones go only to the chosen web.
-['R','S','P'].forEach(x=>C.append(u,S(x)));A.equal(C.deployTo(u,a).status,'redundant');A.equal(JSON.stringify(all),before);
-['Y','R','New'].forEach(x=>C.append(u,S(x)));const r=C.deployTo(u,a);A.equal(r.stepsAdded,1);A.equal(r.songsAdded,1);
+// Pushing from a merged view: known steps save nothing; new ones go only to the chosen web.
+['R','S','P'].forEach(x=>C.append(u,S(x)));A.equal(C.pushTo(u,a).status,'redundant');A.equal(JSON.stringify(all),before);
+['Y','R','New'].forEach(x=>C.append(u,S(x)));const r=C.pushTo(u,a);A.equal(r.stepsAdded,1);A.equal(r.songsAdded,1);
 A.equal(JSON.stringify([b,c]),JSON.stringify(JSON.parse(before).slice(1)));A.equal(next(a,'R'),'NewS');A.equal(Object.keys(a.songs).length,6);
 A.ok(C.sameWeb(a,C.importText(JSON.stringify(C.exportWeb(a)))[0]));A.ok(!C.sameWeb(a,b));
 A.equal(C.exportWeb(a).format,'orions-belt-web');for(const n of ['orions-belt','hypnosphere','songpath']){A.equal(C.importText(JSON.stringify({...C.exportWeb(a),format:n+'-web'})).length,1);A.equal(C.importText(JSON.stringify({format:n+'-backup',webs:[C.exportWeb(a)]})).length,1);}console.log('webs ok',u.paths.map(p=>p.name));}
@@ -59,3 +59,6 @@ A.equal(p([R('Song','Queen Latifah','a')],'Song','Queen'),null);A.equal(p([R('Ot
 A.deepEqual(p([R('Box','REZZ, Someone','wrong'),R('Box','REZZ × Subtronics','right')],'Box','REZZ × Subtronics'),{lines:['right'],more:false});
 A.deepEqual(p([R('Box','REZZ, Subtronics',null,{syncedLyrics:'[00:01.20] a\n[00:02.00] '})],'Box','REZZ × Subtronics'),{lines:['a'],more:false});
 A.deepEqual(p([R('Song','A',null,{instrumental:true})],'Song','A'),{instrumental:true});console.log('lyrics ok');}
+(async()=>{const Z=require('./zip.js'),b=async x=>new Uint8Array(await x.arrayBuffer()),f=[{name:'a.json',text:'{"x":"é★"}'},{name:'b.json',text:''}];
+const z=await b(Z.make(f));A.ok(Z.isZip(z));A.deepEqual(await Z.read(z),f);A.deepEqual(await Z.read(await b(Z.make([]))),[]);
+const bad=z.slice();bad[38]^=1;await A.rejects(Z.read(bad),/damaged/);await A.rejects(Z.read(z.slice(0,-30)),/damaged/);console.log('bundles ok');})().catch(e=>{console.error(e);process.exit(1)});
