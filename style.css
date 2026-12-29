@@ -266,7 +266,7 @@ dialog{border-radius:16px}
 .code{overflow-wrap:anywhere;font-size:var(--xs)}
 .d-body label.tick{display:flex;align-items:flex-start;gap:var(--s3);min-height:44px}
 .tick input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent)}
-.prose [data-online]:is(div){display:grid;gap:var(--s4)}
+.prose :is([data-online],[data-public]):is(div){display:grid;gap:var(--s4)}
 .d-body .items li{padding-block:var(--s2)}
 
 /* public webs */
