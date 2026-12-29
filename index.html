@@ -98,9 +98,9 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <h1><img src="./icon-192.png" alt="" width="40" height="40"><span data-name></span></h1>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-explore" aria-controls="app" aria-selected="true">Explore</button>
+    <button role="tab" id="tab-viz" aria-controls="vizView" aria-selected="false" tabindex="-1">Visualization</button>
     <button role="tab" id="tab-webs" aria-controls="websView" aria-selected="false" tabindex="-1">Webs</button>
     <button role="tab" id="tab-public" aria-controls="publicView" aria-selected="false" tabindex="-1">Public</button>
-    <button role="tab" id="tab-viz" aria-controls="vizView" aria-selected="false" tabindex="-1">Visualization</button>
     <button role="tab" id="tab-info" aria-controls="infoView" aria-selected="false" tabindex="-1">Guide</button>
   </nav>
   <button id="webBtn" class="web-btn"><span id="webName"></span><span class="muted" id="webCount"></span></button>
@@ -149,6 +149,10 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <p>Paths only go one way. If one song reminds you of another, that doesn’t mean it works in reverse, so the way back is its own path. Each song appears once, however many paths run through it, and that’s how a few separate paths grow into a web.</p>
   <p data-lyrics>Can’t quite place a song? Lyrics shows you its first few lines.</p>
 
+  <h3>Visualization</h3>
+  <p>This is your web as a 3D map. Each star is a song, and each line is a step you made between two of them. Drag to spin it, zoom in, and tap a star to see what it connects to. From there you can jump from song to song, and Explore will follow so you can branch off wherever you land.</p>
+  <p data-online>In a shared web, which you can start from Webs, you’ll also see who else is around and which song they’re on. Tap someone’s name to go to them.</p>
+
   <h3>Webs</h3>
   <p>This is your collection. You can keep one big web or several small ones, such as one for each mood, person, or year. Check more than one and they join up wherever they share a song.</p>
   <p>You can download a web as a file to send to a friend, and upload the ones they send you. Your own webs are saved only in this browser, so it’s worth making a backup here now and then.</p>
@@ -162,10 +166,6 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <p>These are shared webs that are open to everyone. Search for something you like, read what it’s about, and join. Some are only for looking around, and others let anyone add to them.</p>
   <p>You can list a shared web of your own here as well. Nobody reviews what gets listed, so you could come across anything.</p>
   </div>
-
-  <h3>Visualization</h3>
-  <p>This is your web as a 3D map. Each star is a song, and each line is a step you made between two of them. Drag to spin it, zoom in, and tap a star to see what it connects to. From there you can jump from song to song, and Explore will follow so you can branch off wherever you land.</p>
-  <p data-online>In a shared web, you’ll also see who else is around and which song they’re on. Tap someone’s name to go to them.</p>
 
   <h3>Privacy and safety</h3>
   <p>Your own webs stay on your device. Song searches go to <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a><span data-lyrics>, and lyrics come from <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a></span>. Like any website, they can see your IP address.</p>

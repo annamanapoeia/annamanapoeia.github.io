@@ -586,7 +586,7 @@
   }
 
   /* ---------- tabs ---------- */
-  var TABS = { explore: 'app', webs: 'websView', public: 'publicView', viz: 'vizView', info: 'infoView' }; if (!net.listed) { delete TABS.public; $('tab-public').hidden = true; document.querySelectorAll('[data-public]').forEach(function (n) { n.remove(); }); }
+  var TABS = { explore: 'app', viz: 'vizView', webs: 'websView', public: 'publicView', info: 'infoView' }; if (!net.listed) { delete TABS.public; $('tab-public').hidden = true; document.querySelectorAll('[data-public]').forEach(function (n) { n.remove(); }); }
   var names = Object.keys(TABS);
   function show(name, focus) {
     closeSearch(true);
