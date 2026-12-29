@@ -157,7 +157,7 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <p>This is your collection. You can keep one big web or several small ones, such as one for each mood, person, or year. Check more than one and they join up wherever they share a song.</p>
   <p>You can download a web as a file to send to a friend, and upload the ones they send you.</p>
   <div data-online>
-  <p>You can also start a shared web, which is a bit like a group chat where the messages are paths. Send people a link and build it together. One kind of link lets them look around, and the other lets them add paths too. There’s no account to make, just a name and a color.</p>
+  <p>You can also start a shared web, which is a bit like a group chat where the messages are paths. Send someone a link and the web opens in Visualization right away, even if they’ve never been here before. If they’d like to be part of it, they choose Join Web and pick a name and a color. One kind of link is only for looking around, and the other lets people who join add paths too.</p>
   </div>
 
   <div data-public>
@@ -172,7 +172,8 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
   <div data-online>
   <p>Shared webs are different, because they have to travel between people. They’re encrypted and passed along by relays, which are public servers run by other people. A few things are worth knowing before you join one:</p>
   <ul>
-    <li>People in the web see your name, your color, the song you’re on, and the paths you push. They don’t see your IP address, but the relays do.</li>
+    <li>Opening a link connects you right away, but nobody in the web is told you’re looking. The relays can see your IP address.</li>
+    <li>Once you join, people in the web see your name, your color, the song you’re on, and the paths you push. They don’t see your IP address.</li>
     <li>A link works for anyone who has it, and it can’t be taken back. Share it with people you trust.</li>
     <li>Names aren’t checked, so anyone could call themselves anything. To be sure a friend is really your friend, Keys in the Webs tab has a quick way for the two of you to check.</li>
     <li>You can remove a path you pushed, but someone may already have saved a copy.</li>
@@ -180,7 +181,7 @@ document.querySelector('meta[name=theme-color]').content = SITE.colors.backgroun
     <li data-public>Listing a web in Public shares its link with everyone. Taking the listing down doesn’t undo that.</li>
     <li>Your key is what makes you “you.” Keep its backup code private, like a password.</li>
   </ul>
-  <p>You’re offline until you choose to join in.<span data-public> The Public tab also connects while it’s open, once you’ve turned it on.</span></p>
+  <p>You’re offline until you open a link or go online in a shared web.<span data-public> The Public tab also connects while it’s open, once you’ve turned it on.</span></p>
   <p>For the technically curious: the relays are part of <a href="https://github.com/nostr-protocol/nips/blob/master/01.md" target="_blank" rel="noopener">Nostr</a>, an open network. Paths are encrypted with AES-256-GCM and signed with keys made on your device. No outside expert has reviewed the security, so don’t use shared webs for anything sensitive.</p>
   </div>
 

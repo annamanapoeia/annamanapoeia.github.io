@@ -258,6 +258,7 @@
 
   /* ---------- one tuned-in web ---------- */
   // on: { change(newMessages, live), people(), status() }. Nothing is sent until tune() is called.
+  // With on.quiet, this person only looks: nothing says they're here.
   async function tune(room, me, relays, db, on) {
     await ready();
     var log = new Map(), people = new Map(), links = [], closed = false, session = newKey(), queue = Promise.resolve(), full = false, saveFailed = false;
@@ -344,12 +345,12 @@
     }
     // Where this person is. Sent at most about once a second, and every 30 seconds while nothing changes.
     async function here(soon) {
-      if (closed) return; clearTimeout(spotTimer);
+      if (closed || on.quiet) return; clearTimeout(spotTimer);
       var due = lastSent + (soon ? 300 : 1200) - Date.now();
       if (due > 0) { spotTimer = setTimeout(here, due); return; }
       lastSent = Date.now(); await live({ song: spot, hello: lastSent - began < 5000 });
     }
-    async function live(body) { var s = await seal(room, me, Object.assign({ type: 'here', canAdd: !!room.add }, body), LIVE, session); links.forEach(function (l) { l.send(['EVENT', s.ev]); }); }
+    async function live(body) { if (on.quiet) return; var s = await seal(room, me, Object.assign({ type: 'here', canAdd: !!room.add }, body), LIVE, session); links.forEach(function (l) { l.send(['EVENT', s.ev]); }); }
     var beat = setInterval(function () {
       if (typeof document !== 'undefined' && document.hidden) return;
       here(); var n = people.size; people.forEach(function (p, k) { if (Date.now() - p.seen > 80000) people.delete(k); }); if (n !== people.size) on.people();

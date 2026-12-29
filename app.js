@@ -128,8 +128,8 @@
     }));
     $('pathScroll').scrollTop = 1e7;
     var n = isNew.filter(Boolean).length, found = C.logMarks(w).filter(Boolean).length;
-    $('pushBtn').disabled = d.length < 2 || !to;
-    $('pushHint').textContent = d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? (live ? 'You joined with a view link, so you can explore but not push.' : 'Check a web in Webs to save this path.') : n ? plural(n, 'new step') + (live || on.length > 1 ? ', saves to ' + to.name : '') : found ? 'No new steps. Push will log ' + plural(found, 'song') + '.' : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
+    var guest = net.looking(); $('pushBtn').textContent = guest ? 'Join Web' : 'Push'; $('pushBtn').disabled = !guest && (d.length < 2 || !to);
+    $('pushHint').textContent = !guest && d.length < 2 ? (d.length ? 'Add one more song to push.' : '') : !to ? (live ? (net.looking() ? 'You’re only looking. Join the web to take part.' : 'You joined with a view link, so you can explore but not push.') : 'Check a web in Webs to save this path.') : n ? plural(n, 'new step') + (live || on.length > 1 ? ', saves to ' + to.name : '') : found ? 'No new steps. Push will log ' + plural(found, 'song') + '.' : on.length > 1 ? 'Already in these webs. Nothing to save.' : 'Already in this web. Nothing to save.';
 
     $('pinned').hidden = !pin;
     if (pin) $('pinned').replaceChildren(...[withDate(pin), lyricsBtn(pin), starBtn(pin)].filter(Boolean));
@@ -558,6 +558,7 @@
   function vizPanel() {
     var w = web(), s = vizId && w.songs[vizId], p = $('vizPanel');
     if (!Object.keys(w.songs).length) {
+      if (net.loading()) return p.replaceChildren(el('p', { className: 'muted', textContent: 'Loading this web…' }));
       var none = !sources().length;
       return p.replaceChildren(el('p', { className: 'muted', textContent: none ? 'No webs are checked, so there’s nothing to show.' : 'There are no songs here yet. Push a path in Explore to see it.' }), el('button', { className: 'sec', textContent: none ? 'Choose webs' : 'Open Explore', on: function () { show(none ? 'webs' : 'explore'); } }));
     }

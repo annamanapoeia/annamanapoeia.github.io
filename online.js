@@ -11,7 +11,7 @@
   function takeLink() {
     if (!/^#join=/.test(location.hash)) return;
     incoming = location.hash; history.replaceState(null, '', location.pathname + location.search);
-    if (A) { A.unlink(); openInvite(); }
+    if (A) { A.unlink(); openLink(); }
   }
   takeLink(); window.addEventListener('hashchange', takeLink);
 
@@ -40,26 +40,31 @@
   function color(i) { return colors[Math.abs(i | 0) % colors.length]; }
   // Each shared web remembers which key is used in it.
   function keyFor(r) { return saved.keys.find(function (k) { return k.key === r.as && (!k.room || k.room === r.id); }); }
-  function me(r) { return { key: keyFor(r).key, name: saved.me.name, color: saved.me.color }; }
+  // Someone who opened a link and hasn't joined is only looking: they have no name or key there, and nobody sees them.
+  function looking(r) { return !!r.look && !(saved.me && saved.me.name && keyFor(r)); }
+  function me(r) { return looking(r) ? { key: N.newKey(), name: 'Guest', color: 0 } : { key: keyFor(r).key, name: saved.me.name, color: saved.me.color }; }
   function on() { return !!link; }
   function view() { if (!cache) cache = C.roomWeb(link.messages(), room.name, room.hidden); return cache; }
   function dot(c) { var d = el('span', { className: 'dot' }); d.style.background = c; return d; }
 
   /* ---------- going online and offline ---------- */
   async function tune(r) {
-    if (link) await stop(); var mine = ++turn;
-    A.notice('Opening ' + r.name + '…'); var k = keyFor(r); if (!k.room && k.webs.indexOf(r.id) < 0) { k.webs.push(r.id); save(); }
+    if (link) await stop(); var mine = ++turn, was = true;
+    A.notice('Opening ' + r.name + '…'); var k = keyFor(r), quiet = looking(r); if (!quiet && !k.room && k.webs.indexOf(r.id) < 0) { k.webs.push(r.id); save(); }
     var l = await N.tune(r, me(r), relays, db, {
+      quiet: quiet,
       change: function (list) { if (mine === turn && link) changed(list); },
       people: function () { if (mine === turn && link) peopleSoon(); },
-      status: function () { if (mine === turn && link) drawStatus(); }
+      status: function () { if (mine !== turn || !link) return; drawStatus(); var now = loading(); if (was && !now) A.refresh(); was = now; }
     });
     if (mine !== turn) { l.leave(); return false; }
-    room = r; link = l; cache = null; spot = want = ''; sure = new Map(); A.done(); A.commit();
+    room = r; link = l; cache = null; here(quiet ? r.id : ''); document.getElementById('vizLive').replaceChildren(); spot = want = ''; sure = new Map(); A.done(); A.commit();
     freshen().then(function () { if (link === l) A.commit(); }).catch(function () {}); return true;
   }
   async function stop() { var l = link; turn++; link = room = cache = null; A.commit(); if (l) await l.leave(); }
-  function goOffline() { var n = room.name; stop(); A.notice('You’re offline. ' + n + ' is kept in Webs.'); }
+  // Reloading the page reopens a web someone was only looking at, because the link is no longer in the address bar.
+  function here(id) { try { if (id) sessionStorage.setItem(KEY, id); else sessionStorage.removeItem(KEY); } catch (e) { /* a reload starts offline */ } }
+  function goOffline() { var n = room.name; here(''); stop(); A.notice('You’re offline. ' + n + ' is kept in Webs.'); }
   function changed(list) {
     var before = new Set(C.graph(view()).edges.map(function (e) { return JSON.stringify(e); }));
     cache = null; A.refresh();
@@ -73,6 +78,7 @@
     vizRef.play(p.songs, color(p.color), fresh);
   }
   async function push() {
+    if (link && looking(room)) return join();
     var v = view(), d = room.draft, r = room, back = snapshot(); if (d.length < 2 || !room.add) return;
     v.draft = d; var n = C.draftSteps(v).filter(Boolean).length, marks = C.logMarks(v), logged = marks.filter(Boolean).length, undo = function () { back(); A.commit(); };
     r.draft = []; A.commit();
@@ -95,7 +101,7 @@
       var n = N.line(f.input.value, 24); if (!n) return 'Enter a name.';
       saved.me = { name: n, color: pick }; save();
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); // Ask the browser not to clear this.
-      if (link) link.introduce(me(room));
+      if (link && !looking(room)) link.introduce(me(room));
       return '';
     } };
   }
@@ -131,6 +137,7 @@
   // Goes online in a web, asking first for whatever is missing. "k" is a key to use there, and "ask" always asks.
   function enter(r, k, ask, see) {
     var p = saved.me && saved.me.name ? null : person(), pick = k || keyFor(r) ? null : keyPick(r), go = function () { if (k) r.as = k.key; save(); A.close(); return tune(r).then(function (ok) { if (ok && (ask || see)) A.show('viz'); }).catch(failed); };
+    if (!k && looking(r)) { A.close(); return look(r); }
     if (!p && !pick && !ask) return go();
     A.form('Go online in ' + r.name + '?', [note(k ? 'You’ll use ' + k.label + '.' + (room && room !== r ? ' You’ll leave ' + room.name + '.' : '') : 'Choose how you’ll appear in this web.')].concat(p || [], pick || [], note(PRIVACY)), 'Go online', function () { var m = p && p.use(); if (m) return m; if (pick) pick.use(r); go(); }, ask ? back : null);
   }
@@ -252,24 +259,37 @@
     var f = A.field('Invite link', '', 3000);
     A.form('Join a shared web', [f, note('Paste a link someone sent you. You’ll see what it is before going online.')], 'Continue', function () { if (!/#join=/.test(f.input.value)) return 'That isn’t an invite link.'; incoming = f.input.value.trim(); openInvite(); });
   }
+  async function readLink() {
+    var text = incoming, r; incoming = ''; if (!text) return null; if (!document.getElementById('dlg').open) joinAs = null;
+    if (!enabled) { A.notice('Shared webs aren’t available here.'); return null; }
+    try { await N.ready(); r = N.readInvite(text); } catch (e) { A.notice('The invite couldn’t be opened. Check your connection and open the link again.'); return null; }
+    if (!r) A.notice('This invite link is incomplete. Ask for it again.'); return r;
+  }
+  function look(r) { return tune(r).then(function (ok) { if (ok) A.show('viz'); }).catch(failed); }
+  // An opened link goes straight to the web in Visualization, with nothing to fill in. Joining comes later, if they want to.
+  async function openLink() {
+    var r = await readLink(); if (!r) return; var have = saved.webs.find(function (x) { return x.id === r.id; });
+    if (have) { have.add = r.add || have.add; have.read = r.read; have.owner = have.owner || r.owner; } else { have = Object.assign(r, { hidden: [], draft: [] }); saved.webs.push(have); }
+    if (!saved.me || !saved.me.name || !keyFor(have)) have.look = true;
+    save(); A.close(); if (room === have) { A.commit(); A.show('viz'); } else await look(have);
+  }
+  // A web opened by link is read only until its viewer joins, which asks for a name and key.
+  function join() { incoming = '#join=' + N.invite(room, !!room.add); return openInvite().catch(failed); }
   // "open" is true for a web from the Public tab.
   async function openInvite(open) {
-    var text = incoming; incoming = ''; if (!text) return; if (!document.getElementById('dlg').open) joinAs = null;
-    if (!enabled) return A.notice('Shared webs aren’t available here.');
-    var r; try { await N.ready(); r = N.readInvite(text); } catch (e) { return A.notice('The invite couldn’t be opened. Check your connection and open the link again.'); }
-    if (!r) return A.notice('This invite link is incomplete. Ask for it again.');
+    var r = await readLink(); if (!r) return; var seen = room && room.id === r.id && looking(room);
     var have = saved.webs.find(function (x) { return x.id === r.id; }), p = person(), k = have && keyFor(have) ? null : keyPick(have, joinAs), from = starter(have || r), can = !!(r.add || (have && have.add));
     var isNew = !saved.me || !saved.me.name, steps = isNew ? [
-      { node: el('div', { className: 'intro' }, el('h3', { textContent: open ? 'A public shared web' : 'You’ve been invited to a shared web' }), el('p', { textContent: document.title.replace(/'/g, '’') + ' maps how songs lead to other songs. In a shared web, a group builds one map together. ' + (can ? 'You can explore this one and push paths to it.' : 'This link lets you explore it, but not push to it.') }), from) },
+      { node: el('div', { className: 'intro' }, el('h3', { textContent: open ? 'A public shared web' : seen ? 'Join this shared web' : 'You’ve been invited to a shared web' }), el('p', { textContent: document.title.replace(/'/g, '’') + ' maps how songs lead to other songs. In a shared web, a group builds one map together. ' + (can ? 'You can explore this one and push paths to it.' : 'This link lets you explore it, but not push to it.') }), from) },
       { node: el('div', { className: 'intro' }, el('h3', { textContent: 'Create your identity' }), el('p', { textContent: 'Choose a name and color. There’s no account, email, or password.' + (open ? ' ' + OPEN : '') })) }, p, ...(k ? [k] : []),
       { node: el('div', { className: 'intro' }, el('h3', { textContent: 'Privacy and security' }), el('p', { textContent: 'People in this web see your name, color, current song, and the paths you push. They can’t see your IP address. Messages are encrypted, but whoever runs the relays that carry them can see your IP address.' }),
         el('p', { textContent: 'Your identity is a random secret key kept only in this browser. To keep it if you change devices, save its backup code from Keys in the Webs tab. A key only for this web can’t be matched to you in other webs, though your name might be.' }),
-        el('p', { textContent: 'Nothing connects until you select the button below.' })) }
+        seen ? null : el('p', { textContent: 'Nothing connects until you select the button below.' })) }
     ] : null;
-    A.form(have ? have.name : r.name, steps || [note(can ? 'This is a shared web. You can explore it and push paths to it.' : 'This is a shared web. This link lets you explore it, but not push to it.'), ...(from ? [{ node: from }] : []), p, ...(k ? [k] : []), ...(open ? [note(OPEN)] : []), note(PRIVACY)], isNew ? 'Create identity and go online' : 'Go online', function () {
+    A.form(have ? have.name : r.name, steps || [note(can ? 'This is a shared web. You can explore it and push paths to it.' : 'This is a shared web. This link lets you explore it, but not push to it.'), ...(from ? [{ node: from }] : []), p, ...(k ? [k] : []), ...(open ? [note(OPEN)] : []), note(PRIVACY)], seen ? 'Join Web' : isNew ? 'Create identity and go online' : 'Go online', function () {
       var m = p.use(); if (m) return m;
       if (have) { if (r.add) have.add = r.add; if (!open) have.read = r.read; have.owner = have.owner || r.owner; } else { have = Object.assign(r, { hidden: [], draft: [] }); saved.webs.push(have); }
-      if (k) k.use(have);
+      if (k) k.use(have); delete have.look;
       save(); A.close(); tune(have).then(function (ok) { if (ok) A.show('viz'); }).catch(failed);
     });
   }
@@ -280,13 +300,13 @@
         navigator.share ? el('button', { className: 'primary', textContent: 'Share', 'aria-label': 'Share link: ' + title, on: function () { navigator.share({ title: r.name, url: url }).catch(function (e) { if (e.name !== 'AbortError') A.copy(url); }); } }) : null,
         el('button', { className: navigator.share ? 'sec' : 'primary', textContent: 'Copy link', 'aria-label': 'Copy link: ' + title, on: function () { A.copy(url); } })));
     };
-    A.open('Invite to ' + r.name, [row('View link', 'People can explore the web and be seen in it.', false), r.add ? row('Adding link', 'People can also push paths.', true) : null,
+    A.open('Invite to ' + r.name, [row('View link', 'Opens the web in Visualization right away. People can explore it without a name or any setup.', false), r.add ? row('Adding link', 'Opens the same way. People who choose Join Web can also push paths.', true) : null,
       el('p', { textContent: 'Anyone who gets a link can use it or pass it on, and links can’t be taken back. To shut someone out, start a new shared web.' + (r.add ? '' : ' You have a view link, so that’s the one you can share.') })]);
   }
   function manage(r) {
-    A.open(r.name, [el('p', { textContent: r.add ? 'You can push to this web.' : 'You joined with a view link. Open an adding link to push.' }), starter(r), keyFor(r) ? el('p', { textContent: 'Your key here is ' + keyFor(r).label + '.' }) : null, el('div', { className: 'btns' },
+    A.open(r.name, [el('p', { textContent: looking(r) ? 'You’re looking at this web without joining, so nobody sees you there.' : r.add ? 'You can push to this web.' : 'You joined with a view link. Open an adding link to push.' }), starter(r), keyFor(r) ? el('p', { textContent: 'Your key here is ' + keyFor(r).label + '.' }) : null, el('div', { className: 'btns' },
       el('button', { className: 'sec', textContent: 'Invite', on: async function () { await N.ready(); inviteBox(r); } }),
-      el('button', { className: 'sec', textContent: 'Change key', on: function () {
+      looking(r) ? (room === r ? el('button', { className: 'sec', textContent: 'Join Web', on: join }) : null) : el('button', { className: 'sec', textContent: 'Change key', on: function () {
         N.ready().then(function () { var k = keyPick(r); A.form('Change your key in ' + r.name, [note('With another key, you’re a different person to everyone else. You can’t remove paths you pushed with the old one unless you change back.'), k], 'Use this key', function () { var was = r.as, x = k.use(r); r.as = was; if (x.key === was) return 'You already use this key here.'; useKey(r, x).catch(failed); }, function () { manage(r); }); }).catch(failed);
       } }),
       listed && r.add ? el('button', { className: 'sec', textContent: isUp(r) ? 'Edit public listing' : 'List publicly', on: function () { N.ready().then(function () { listBox(r, function () { manage(r); }); }).catch(failed); } }) : null,
@@ -426,9 +446,10 @@
     var s = link.status(); if (s.full) return 'This web is full';
     if (!s.open) return navigator.onLine === false ? 'No connection' + (s.waiting ? ', ' + s.waiting + ' waiting to send' : '') : 'Connecting…';
     if (!s.synced) return 'Loading…';
+    if (looking(room)) return link.people().length ? A.plural(link.people().length, 'person').replace('persons', 'people') + ' here' : 'Just looking';
     return (s.waiting ? s.waiting + ' waiting to send' : (link.people().length ? count(link.people().length + 1) + ' people' : '1 person') + ' online');
   }
-  function everyone() { return [{ by: link.id, name: saved.me.name + ' (you)', color: saved.me.color, song: spot }].concat(link.people().sort(function (a, b) { return a.name.localeCompare(b.name); })); }
+  function everyone() { return (looking(room) ? [] : [{ by: link.id, name: saved.me.name + ' (you)', color: saved.me.color, song: spot }]).concat(link.people().sort(function (a, b) { return a.name.localeCompare(b.name); })); }
   var spot = '', want = '', warned = false;
   // Announces where this person is. Someone with an unfinished branch stays at the song it started from until they push,
   // and only songs already in the web are announced, so nobody learns about an unfinished path.
@@ -437,6 +458,7 @@
     var id = from !== null ? from : v.songs[want] ? want : ''; if (id === spot) return false;
     spot = id; link.move(id); return true;
   }
+  function loading() { return !!link && !link.status().synced; }
   function drawStatus() {
     document.querySelectorAll('.net-status').forEach(function (n) { n.textContent = statusText(); });
     if (link.status().saveFailed && !warned) { warned = true; A.notice('This browser can’t keep a copy of shared webs. They’ll load from relays instead.'); }
@@ -489,7 +511,8 @@
   function drawViz(viz) {
     vizRef = viz; var top = document.getElementById('vizLive'); top.hidden = !link;
     if (!link) { top.replaceChildren(); viz.setLive(null, null); return; }
-    if (!top.firstChild) top.append(el('div', { className: 'live-head' }, el('span', { className: 'dot live' }), el('b', { id: 'vizName' }), el('span', { className: 'muted net-status', role: 'status' }), el('button', { className: 'text', textContent: 'Invite', on: function () { inviteBox(room); } }), el('button', { className: 'text', textContent: 'Go offline', on: goOffline })), el('div', { className: 'here' }, el('div', { id: 'vizPeople', className: 'people', role: 'group', 'aria-label': 'People here' }), el('button', { id: 'vizAll', className: 'text', hidden: true, 'aria-haspopup': 'dialog', on: peopleBox })));
+    if (!top.firstChild) top.append(el('div', { className: 'live-head' }, el('span', { className: 'dot live' }), el('b', { id: 'vizName' }), el('span', { className: 'muted net-status', role: 'status' }), el('button', { className: 'text', textContent: 'Invite', on: function () { inviteBox(room); } }), el('button', { className: 'text', textContent: 'Go offline', on: goOffline })), el('div', { className: 'here' }, el('div', { id: 'vizPeople', className: 'people', role: 'group', 'aria-label': 'People here' }), el('button', { id: 'vizAll', className: 'text', hidden: true, 'aria-haspopup': 'dialog', on: peopleBox })),
+      looking(room) ? el('div', { className: 'guest' }, el('p', { textContent: 'Each star is a song. Each arrow points to the next song it brought to mind. Tap a star to explore.' }), el('button', { id: 'vizJoin', className: 'sec', textContent: 'Join Web', on: join })) : '');
     document.getElementById('vizName').textContent = room.name; place(); drawPeople();
   }
   // Extra rows under the 3D view: who added the chosen song, the unfinished path, and recent pushes.
@@ -497,7 +520,7 @@
     if (!link) return [];
     var v = view(), out = [], d = room.draft, from; v.draft = d; from = C.branchStart(v);
     if (s) { var by = new Map(); v.paths.forEach(function (p) { if (p.songs.indexOf(s.id) >= 0 && !by.has(p.by)) by.set(p.by, p); }); if (by.size) out.push(el('p', { className: 'muted' }, 'In paths from ', ...Array.from(by.values()).slice(0, 6).flatMap(function (p, i) { return [i ? ', ' : '', dot(color(p.color)), p.who]; }), by.size > 6 ? ', and others' : '')); }
-    if (d.length && !(s && d.length === 1 && d[0].id === s.id)) out.push(el('div', { className: 'viz-draft' }, el('span', { className: 'song' }, el('b', { textContent: 'Your unfinished path' }), el('span', { className: 'seen' }, d.length > 6 ? '… → ' : null, ...d.slice(-6).flatMap(function (x, i) { return [i ? ' → ' : null, v.songs[x.id] ? A.songLink(v.songs[x.id]) : x.title]; })), from === null ? null : from ? el('span', { className: 'seen' }, 'Others see you at ', A.songLink(v.songs[from]), ' until you push or clear it.') : el('span', { className: 'seen', textContent: 'Others can’t see it.' })), room.add ? el('button', { className: 'primary', textContent: 'Push', disabled: d.length < 2, on: A.push }) : null));
+    if (d.length && !(s && d.length === 1 && d[0].id === s.id)) out.push(el('div', { className: 'viz-draft' }, el('span', { className: 'song' }, el('b', { textContent: 'Your unfinished path' }), el('span', { className: 'seen' }, d.length > 6 ? '… → ' : null, ...d.slice(-6).flatMap(function (x, i) { return [i ? ' → ' : null, v.songs[x.id] ? A.songLink(v.songs[x.id]) : x.title]; })), from === null || looking(room) ? null : from ? el('span', { className: 'seen' }, 'Others see you at ', A.songLink(v.songs[from]), ' until you push or clear it.') : el('span', { className: 'seen', textContent: 'Others can’t see it.' })), room.add && !looking(room) ? el('button', { className: 'primary', textContent: 'Push', disabled: d.length < 2, on: A.push }) : null));
     if (!s && v.paths.length) out.push(el('p', { className: 'muted', textContent: 'Recent pushes' }), pathList(v.paths.slice(-4).reverse(), v), v.paths.length > 4 ? el('button', { className: 'text', textContent: 'See all ' + v.paths.length, on: function () { A.open('Pushes', [pathList(v.paths.slice(-300).reverse(), v, true), v.paths.length > 300 ? el('p', { textContent: 'Showing the latest 300.' }) : null]); } }) : null);
     return out.filter(Boolean);
   }
@@ -516,9 +539,10 @@
 
   window.Online = {
     listed: listed, publicTab: publicTab, openPublic: openPublic, closePublic: closePublic,
-    init: function (app) { A = app; el = app.el; document.querySelectorAll('[data-online]').forEach(function (n) { n.hidden = !enabled; }); if (incoming) setTimeout(openInvite, 0); },
+    init: function (app) { A = app; el = app.el; document.querySelectorAll('[data-online]').forEach(function (n) { n.hidden = !enabled; }); if (incoming) return setTimeout(openLink, 0);
+      var id = ''; try { id = sessionStorage.getItem(KEY); } catch (e) { /* start offline */ } var r = enabled && id && saved.webs.find(function (x) { return x.id === id; }); if (r && looking(r)) N.ready().then(function () { return look(r); }).catch(failed); },
     on: on, view: view, save: save, snapshot: snapshot, push: push, websTab: websTab, drawViz: drawViz, vizPanel: vizPanel,
-    draft: function () { return room.draft; }, setDraft: function (d) { room.draft = d; }, canAdd: function () { return !!room.add; }, short: function () { return 'Online'; },
+    draft: function () { return room.draft; }, setDraft: function (d) { room.draft = d; }, canAdd: function () { return !!room.add && !looking(room); }, looking: function () { return !!link && looking(room); }, loading: loading, short: function () { return 'Online'; },
     move: function (id) { if (!link) return; want = id; if (place() && vizRef && !document.getElementById('vizView').hidden) drawPeople(); }
   };
 })();

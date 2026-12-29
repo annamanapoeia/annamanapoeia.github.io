@@ -46,9 +46,9 @@ Anywhere else a pushed song appears, a star button or its underlined title moves
 
 ## Shared webs
 
-A shared web is a group space where the messages are paths. The site starts offline every time. Going online shows only the shared web in Explore and Visualization, and Push saves only there. A person's own webs never change. Visualization keeps its offline design until then.
+A shared web is a group space where the messages are paths. The site starts offline unless it's opened with a link. Going online shows only the shared web in Explore and Visualization, and Push saves only there. A person's own webs never change. Visualization keeps its offline design until then.
 
-- **Joining:** by link. View links explore, adding links push. A first-time visitor who opens a link creates an identity (name and color, no account) and sees a short security explanation before anything connects.
+- **Joining:** by link. A link opens the web in Visualization right away, read only, so it can be explored with no setup. Join Web then creates an identity (name and color, no account), with a short security explanation. After joining, view links explore and adding links push.
 - **People here:** choosing someone in Visualization goes to the song they're on. Someone with an unfinished branch is shown at the star it starts from, and the branch stays private until pushed. Six people show in a row, and a searchable list has everyone. On the map, a group of more than three at one song shows as one name and a count.
 - **Rules:** the same as any web. Songs are unique, paths are whole and one way, and nothing is generated. Duplicate routes show once. If the path that had a route first is removed, a later push of it is listed instead.
 - **Removing:** only the person who pushed a path can remove it for everyone. Others can hide it on their own device.

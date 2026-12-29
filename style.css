@@ -223,6 +223,8 @@ dialog{border-radius:16px}
 .live-head .net-status{flex:1;white-space:nowrap;font-size:var(--xs)}
 .live-head .text{flex:none;color:var(--accent)}
 .here{display:flex;align-items:flex-start}.here .text{flex:none;padding:0 var(--s4);color:var(--accent);white-space:nowrap}
+.guest{display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4) var(--s3);font-size:var(--sm)}.guest p{flex:1;margin:0}.guest button{flex:none}
+.people:empty{padding:0}
 .people{flex:1;min-width:0;display:flex;gap:var(--s2);overflow-x:auto;padding:0 var(--s4) var(--s2);scrollbar-width:none}
 .chip{display:flex;align-items:center;flex:none;max-width:11rem;border:1px solid var(--line2);border-radius:10px;padding:0 var(--s3);text-align:left;font-size:var(--xs);line-height:1.25}
 .chip:disabled{opacity:1}
@@ -257,7 +259,7 @@ dialog{border-radius:16px}
 .swatches input{appearance:none;width:44px;height:44px;margin:0;border-radius:50%;cursor:pointer;border:2px solid transparent;background:var(--c);background-clip:content-box;padding:8px}
 .swatches input:checked{border-color:var(--c)}
 .invite{display:grid;gap:var(--s2)}
-@media(min-width:800px){.live-head,.people{padding-inline:var(--s6)}}
+@media(min-width:800px){.live-head,.people,.guest{padding-inline:var(--s6)}}
 .row.more{color:var(--accent);font-size:var(--sm)}
 .when{display:block;font-size:var(--xs);color:var(--muted)}
 .intro{display:grid;gap:var(--s2)}
@@ -282,3 +284,4 @@ dialog{border-radius:16px}
 .tagged:hover{color:var(--highlight)}
 .listing .btns{align-items:center;column-gap:var(--s3)}
 textarea.about-in{height:auto;padding:var(--s3);resize:vertical}
+#pushBtn{white-space:nowrap}

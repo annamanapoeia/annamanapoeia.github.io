@@ -123,9 +123,10 @@ Forks can change the site's name, look, songs, and relays and still follow 1.1. 
 
 ## Shared webs
 
-You don't run or store anything for these. Visitors' browsers connect straight to the relays in your settings, and only when they choose to go online.
+You don't run or store anything for these. Visitors' browsers connect straight to the relays in your settings, and only when they open a link, go online in a web, or use the Public tab.
 
 - **Links.** Each shared web has a reading key and an adding key. A view link holds the first, and an adding link holds both. Links can't be taken back.
+- **Opening a link.** The web opens in Visualization at once, read only, with no name or key. The viewer isn't announced to anyone. **Join Web** asks for a name, color, and key, and with an adding link the viewer can then push. Someone who already joined on that device goes straight in as themselves.
 - **What relays get.** Encrypted messages, the shared web's public ID, and each visitor's IP address and activity times. They can't read songs, names, or paths.
 - **What people in a web get.** Each other's name, color, current song, and pushed paths, but not IP addresses. While someone has an unfinished branch, their current song stays the one it starts from, so the branch isn't revealed.
 - **Messages.** Pushes and removals are event kind 8463, which relays store. Who's here is kind 28463, which relays pass along without storing. Contents use AES-256-GCM. Each message is signed by the person inside the encryption, and by the adding key (or a temporary key for who's here) outside it.
