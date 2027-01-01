@@ -85,6 +85,12 @@ window.SITE = {
 // Applies the colors before anything is drawn.
 Object.keys(SITE.colors).forEach(function (k) { document.documentElement.style.setProperty('--' + k, SITE.colors[k]); });
 document.querySelector('meta[name=theme-color]').content = SITE.colors.background;
+// From here on, the browser only runs this site's own files, and only connects to the song services and the relays above.
+(function () {
+  var m = document.createElement('meta'); m.httpEquiv = 'Content-Security-Policy';
+  m.content = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'self' https://musicbrainz.org https://lrclib.net " + (SITE.online && SITE.online.relays || []).join(' ');
+  document.head.append(m);
+})();
 </script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./favicon.png" type="image/png" sizes="64x64">

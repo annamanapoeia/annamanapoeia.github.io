@@ -121,6 +121,8 @@ Forks can change the site's name, look, songs, and relays and still follow 1.1. 
 - **Size limits.** The 3D view shows up to 50,000 songs and 150,000 steps, keeping the most connected songs when a web is larger. Browsers without WebGL2 show up to 4,000. Collections too big for the browser's basic storage, about 5 MB, move to its larger storage automatically. The file format is the same at every size.
 - **Dates.** Songs have `addedAt` and paths have `createdAt`, both in UTC. Files from before `addedAt` existed still open, and use the date of the oldest path that contains the song.
 
+- **Only expected connections.** `index.html` sets a content security policy from your settings. The browser then blocks scripts from other sites, and connections to anything except MusicBrainz, LRCLIB, and your relays. If you add another service, such as analytics, add its address there.
+
 ## Shared webs
 
 You don't run or store anything for these. Visitors' browsers connect straight to the relays in your settings, and only when they open a link, go online in a web, or use the Public tab.
